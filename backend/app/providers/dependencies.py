@@ -14,7 +14,7 @@ def get_gemini_provider(request: Request) -> GeminiProvider:
     if not api_key:
         raise ProviderFailure(
             "MODEL_ERROR",
-            "The diagnosis service is not configured. Set GEMINI_API_KEY on the backend.",
+            "The AI service is not configured. Set GEMINI_API_KEY on the backend.",
             503,
         )
     provider = GeminiProvider(

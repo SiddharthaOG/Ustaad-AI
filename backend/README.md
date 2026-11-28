@@ -2,7 +2,7 @@
 
 FastAPI service for Ustaad AI, a voice-first diagnostic and billing co-pilot for AC mechanics and field technicians.
 
-This branch delivers the **media-validation and diagnosis pipeline (B1/B2)**. Billing extraction and bill confirmation remain a separate workstream and are intentionally not implemented here.
+This branch delivers the **media-validation and diagnosis pipeline (B1/B2)** and the **billing backend (extraction + Decimal confirmation + WhatsApp receipt)**.
 
 ## Capability status
 
@@ -15,8 +15,8 @@ This branch delivers the **media-validation and diagnosis pipeline (B1/B2)**. Bi
 | Verified knowledge grounding | Ready | Runtime admits only verified entries with an official manufacturer source |
 | Safety handling | Ready with conservative defaults | Deterministic warnings; draft translations are opt-in and disabled by default |
 | Speech synthesis | Implemented; provider validation ongoing | Dedicated Gemini TTS model; returns WAV |
-| Billing extraction | Not implemented | `POST /api/bill` returns a structured 503 response |
-| Bill confirmation | Not implemented | `POST /api/bill/confirm` returns a structured 503 response |
+| Billing extraction | Ready | `POST /api/bill` — Gemini candidate extraction, Python-validated, shared media/provider boundary |
+| Bill confirmation | Ready | `POST /api/bill/confirm` — server-authoritative `Decimal` totals; WhatsApp receipt only for complete bills |
 
 ## Architecture and trust boundaries
 
@@ -36,8 +36,8 @@ All endpoints are served by the FastAPI application.
 | `GET` | `/health` | — | Service status and version |
 | `POST` | `/api/diagnose` | Multipart: `audio` (required WAV), `image` (optional JPEG), `lang` (optional: `hi`, `hinglish`, `en`) | Extracts transcript/code, validates and grounds diagnosis |
 | `POST` | `/api/tts` | JSON: `{ "text": "...", "lang": "hinglish" }` | Generates a WAV speech response using the configured Gemini TTS model |
-| `POST` | `/api/bill` | Multipart: `audio`, `lang`, optional `customer_name` | Validates audio, then returns 503 until billing extraction is integrated |
-| `POST` | `/api/bill/confirm` | JSON bill draft | Returns 503 until authoritative Decimal confirmation is integrated |
+| `POST` | `/api/bill` | Multipart: `audio`, `lang`, optional `customer_name` | Transcribes, extracts candidate items, validates in Python, computes complete totals |
+| `POST` | `/api/bill/confirm` | JSON bill draft | Recomputes every amount with `Decimal`; returns totals and WhatsApp text only for a complete bill |
 
 Interactive API documentation is available at `/docs` when the service is running.
 
@@ -144,21 +144,33 @@ The GitHub Actions workflow runs the backend compilation and pytest suite on Pyt
 
 Ruff is not currently configured in this repository; CI does not claim a Ruff check. If linting is added later, it should be pinned/configured and run in the same workflow rather than treated as an informal local-only check.
 
-## Billing integration contract
+## Billing
 
-Billing is intentionally outside this branch. When the billing workstream is ready, it should reuse the shared provider and media boundary rather than create duplicate clients or validators:
+Both billing routes reuse the shared boundaries exactly as required — no duplicate provider or validators:
 
-- `get_gemini_provider(request)` — process-scoped Gemini provider.
 - `validate_audio_upload(upload)` — shared server-side audio validation.
+- `get_gemini_provider(request)` — process-scoped Gemini provider.
 - `provider.transcribe_audio(validated_audio, language)` — shared plain transcription.
-- `provider.generate_structured(contents, response_model)` — shared structured extraction.
+- `provider.generate_structured(contents, BillExtraction, max_output_tokens=2048)` — shared structured extraction (the token cap was added to `generate_structured` for long bills; it is backward compatible).
 
-Billing confirmation must remain server-authoritative and use Python `Decimal`. Missing prices must require confirmation; totals and WhatsApp receipts must not be produced for incomplete bills. Those behaviours are not implemented by this branch.
+### Flow and guarantees
+
+1. The upload is validated in memory (nothing is written to disk).
+2. The shared provider transcribes the recording in the spoken language.
+3. The same provider proposes candidate customer/parts/labour/quantities/units/prices under a strict no-invention prompt; the structured schema has no total, receipt or confirmation fields, so the model cannot supply arithmetic or flags.
+4. Python re-validates every candidate against the frozen schemas (`app/schemas.py` is untouched): invalid items reject the extraction (`MODEL_BAD_OUTPUT`, 502), a repeated identical mention collapses to one line, differing repeats are preserved untouched, and `needs_confirmation` is derived (`unit_price is null`), never taken from the model. A form-supplied `customer_name` wins over an extracted one.
+5. Totals are computed by one shared Decimal engine used by both routes: `line_total = qty × unit_price` quantized to paisa with `ROUND_HALF_UP` (e.g. `1.5 × 10.01 = 15.02`, `0.125 × 100.00 = 12.50`), and `total = subtotal = Σ line_total`. Item and bill amounts are capped at 10^12 rupees; overflow returns `INVALID_REQUEST`. No GST, no discounts, never the word "paid".
+6. A bill is complete only when every required price is explicit. An incomplete bill keeps known prices but returns `line_total = null` for affected items and `total = null`, `total_complete = false`, `whatsapp_text = null` — never a partial payable amount.
+7. Only a complete bill receives WhatsApp receipt text, generated in Python from the recalculated values; the receipt total is the formatted backend `total` itself, so the two can never disagree, and every field is stripped of control characters.
+8. Client-supplied totals, line totals or confirmation flags are rejected (`extra="forbid"`); confirmation recomputes everything from scratch.
+9. Unintelligible audio fails safe: an empty draft with a clarification note, never a guess. Ambiguous or unsupported mentions (e.g. discounts) go to `unsupported_mentions`, never into items.
+
+The billing modules live in `app/billing_models.py` (structured candidate schema) and `app/services/billing.py` (extraction orchestration, Decimal engine, receipts, confirmation).
 
 ## Explicit MVP limitations
 
 - No authentication, database, persistent audio/image storage, Redis or background queue.
-- Billing extraction and confirmation are not implemented here.
+- Live billing extraction (and diagnosis/TTS) requires a `GEMINI_API_KEY`; without one the routes return a clean 503 `MODEL_ERROR`. The automated suite covers the full billing behaviour with a faked provider boundary, including all 20 mandatory scenarios (B01–B20) and edge cases, without a live key.
 - TTS is implemented against Gemini but still requires broader human pronunciation, latency, reliability and cost evaluation against Sarvam.
 - The current verified knowledge base covers only the included LG and Samsung entries. Unsupported brands/codes must remain ungrounded.
 - Draft localized safety translations are not approved by default.

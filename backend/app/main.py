@@ -19,11 +19,15 @@ from .safety import safety_strings_approved
 from .schemas import (
     ApiErrorResponse,
     BillConfirmRequest,
+    BillConfirmResponse,
+    BillExtractionResponse,
     DiagnosisResponse,
     HealthResponse,
     SupportedLanguage,
     TtsRequest,
 )
+from .services.billing import confirm_bill as run_bill_confirmation
+from .services.billing import extract_bill as run_bill_extraction
 from .services.diagnosis import diagnose as run_diagnosis
 
 
@@ -86,16 +90,6 @@ def api_error(
         status_code=status_code,
         content=jsonable_encoder(payload.model_dump()),
         headers={"X-Request-ID": request_id},
-    )
-
-
-def not_ready(request: Request, operation: str) -> JSONResponse:
-    return api_error(
-        request,
-        status_code=503,
-        code="MODEL_ERROR",
-        message=f"The {operation} service is not implemented yet.",
-        details={"operation": operation, "phase": "backend-foundation"},
     )
 
 
@@ -176,22 +170,37 @@ async def diagnose(
     )
 
 
-@app.post("/api/bill", tags=["billing"])
+@app.post("/api/bill", response_model=BillExtractionResponse, tags=["billing"])
 async def extract_bill(
     request: Request,
     audio: UploadFile = File(...),
     lang: SupportedLanguage = Form(default="hinglish"),
     customer_name: str | None = Form(default=None, max_length=80),
 ):
-    # Billing shares the same server-side media boundary; extraction is Person B's workstream.
-    await validate_audio_upload(audio)
-    return not_ready(request, "bill extraction")
+    # Billing shares the same server-side media boundary and Gemini provider.
+    validated_audio = await validate_audio_upload(audio)
+    provider = get_gemini_provider(request)
+    return await run_bill_extraction(
+        audio=validated_audio,
+        language=lang,
+        customer_name=customer_name,
+        provider=provider,
+    )
 
 
-@app.post("/api/bill/confirm", tags=["billing"])
+@app.post("/api/bill/confirm", response_model=BillConfirmResponse, tags=["billing"])
 async def confirm_bill(request: Request, payload: BillConfirmRequest):
-    # Billing confirmation remains a separate workstream; no calculations are performed here.
-    return not_ready(request, "bill confirmation")
+    try:
+        return run_bill_confirmation(payload)
+    except ValueError:
+        # Overflow guard from the Decimal engine; safe message, no echo.
+        return api_error(
+            request,
+            status_code=400,
+            code="INVALID_REQUEST",
+            message="The bill contains values outside the supported range.",
+            details={"operation": "bill confirmation"},
+        )
 
 
 @app.post("/api/tts", tags=["speech"])
