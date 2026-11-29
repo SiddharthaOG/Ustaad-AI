@@ -1,6 +1,6 @@
 import type {
   ApiErrorPayload, BillConfirmRequest, BillConfirmResponse, BillExtractionResponse,
-  BillRequest, DiagnosisRequest, DiagnosisResponse, HealthResponse, SupportedLanguage,
+  BillRequest, BillTranscriptionResponse, DiagnosisRequest, DiagnosisResponse, HealthResponse, SupportedLanguage,
   TtsRequest,
 } from "./contracts";
 
@@ -111,6 +111,56 @@ export const ustaadApi = {
     const form = audioForm(input.audio, input.lang);
     if (input.customer_name) form.append("customer_name", input.customer_name);
     return request<BillExtractionResponse>("/api/bill", { method: "POST", body: form }, options);
+  },
+
+  transcribeBill(
+    input: Pick<BillRequest, "audio" | "lang">,
+    options?: { signal?: AbortSignal; timeoutMs?: number; onUploadProgress?: (loaded: number, total: number) => void },
+  ): Promise<BillTranscriptionResponse> {
+    const form = audioForm(input.audio, input.lang);
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      const cleanup = () => options?.signal?.removeEventListener("abort", abort);
+      const abort = () => xhr.abort();
+      xhr.open("POST", apiBaseUrl() + "/api/bill/transcribe");
+      xhr.timeout = options?.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+      xhr.setRequestHeader("Accept", "application/json");
+      xhr.upload.onprogress = (event) => {
+        if (event.lengthComputable) options?.onUploadProgress?.(event.loaded, event.total);
+      };
+      xhr.onload = () => {
+        cleanup();
+        let payload: unknown = null;
+        try { payload = JSON.parse(xhr.responseText); } catch { /* invalid response */ }
+        if (xhr.status >= 200 && xhr.status < 300) {
+          if (!payload || typeof payload !== "object" || typeof (payload as Partial<BillTranscriptionResponse>).transcript !== "string") {
+            reject(new UstaadApiError(502, null, "The transcription service returned an invalid response. Please retry."));
+            return;
+          }
+          resolve(payload as BillTranscriptionResponse);
+          return;
+        }
+        const apiPayload = payload && typeof payload === "object" ? payload as ApiErrorPayload : null;
+        reject(new UstaadApiError(xhr.status, apiPayload, "Request failed (" + xhr.status + "). Please try again."));
+      };
+      xhr.onerror = () => { cleanup(); reject(new UstaadApiError(0, null, "Could not reach Ustaad. Check your connection and try again.")); };
+      xhr.ontimeout = () => { cleanup(); reject(new UstaadApiError(408, null, "The server took too long to respond. Please try again.")); };
+      xhr.onabort = () => { cleanup(); reject(new UstaadApiError(0, null, "The request was cancelled.")); };
+      if (options?.signal?.aborted) {
+        reject(new UstaadApiError(0, null, "The request was cancelled."));
+        return;
+      }
+      options?.signal?.addEventListener("abort", abort, { once: true });
+      xhr.send(form);
+    });
+  },
+
+  extractBillFromTranscript(input: { transcript: string; customer_name?: string | null }, options?: { signal?: AbortSignal; timeoutMs?: number }) {
+    return request<BillExtractionResponse>("/api/bill/extract", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+    }, options);
   },
 
   confirmBill(input: BillConfirmRequest, options?: { signal?: AbortSignal; timeoutMs?: number }) {

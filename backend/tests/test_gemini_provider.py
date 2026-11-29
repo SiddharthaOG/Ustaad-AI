@@ -298,3 +298,18 @@ def test_tts_prompt_contains_only_delimited_summary_for_each_language(
     assert "Speak ONLY the exact text between <SPEAK> and </SPEAK>" in prompt
     assert "<SPEAK>\nLG CH05: Switch off power before inspection.\n</SPEAK>" in prompt
     assert "Do not speak these instructions or the delimiter tags" in prompt
+
+
+def test_provider_maps_invalid_argument_to_safe_model_bad_request():
+    models = SequencedModels([
+        errors.APIError(400, {"error": {"message": "invalid audio payload"}})
+    ])
+    provider = GeminiProvider("test-key", "gemini-test", timeout_seconds=3)
+    provider._client = FakeClient(models)
+    with pytest.raises(ProviderFailure) as error:
+        asyncio.run(provider.transcribe_audio(
+            ValidatedAudio(data=b"wav", duration_seconds=1), "hinglish"
+        ))
+    assert error.value.code == "MODEL_BAD_REQUEST"
+    assert error.value.status_code == 502
+    assert "invalid audio payload" not in str(error.value)

@@ -8,7 +8,8 @@ export interface HealthResponse {
 export type ApiErrorCode =
   | "INVALID_REQUEST" | "FILE_TOO_LARGE" | "UNSUPPORTED_MEDIA_TYPE"
   | "AUDIO_INVALID" | "IMAGE_INVALID" | "RATE_LIMITED"
-  | "MODEL_ERROR" | "MODEL_TIMEOUT" | "INTERNAL_ERROR";
+  | "MODEL_ERROR" | "MODEL_TIMEOUT" | "MODEL_CONFIGURATION" | "MODEL_BAD_OUTPUT"
+  | "MODEL_BAD_REQUEST" | "INTERNAL_ERROR";
 
 export interface ApiErrorPayload {
   error: {
@@ -64,6 +65,12 @@ export interface BillItemDraft {
 
 export interface BillItem extends BillItemDraft {
   needs_confirmation: boolean;
+}
+
+export interface BillTranscriptionResponse {
+  transcript: string;
+  provider: string;
+  latency_ms: number;
 }
 
 export interface BillExtractionResponse {

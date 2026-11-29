@@ -101,6 +101,43 @@ def confirm_item(name="Capacitor", qty="1", unit="piece", unit_price="250.00", k
     return {"name": name, "qty": qty, "unit": unit, "unit_price": unit_price, "kind": kind}
 
 
+def test_staged_transcription_then_extraction_round_trip(monkeypatch):
+    provider = use_provider(
+        monkeypatch,
+        FakeBillingProvider(
+            "Capacitor lagaya, price chaar sau pachaas, labour teen sau",
+            extraction(items=[
+                item_raw(name="Capacitor", unit_price="450.00"),
+                item_raw(name="Labour", unit="job", unit_price="300.00", kind="labour"),
+            ]),
+        ),
+    )
+    transcription = api_request(
+        "POST", "/api/bill/transcribe", data={"lang": "hinglish"},
+        files={"audio": ("clip.wav", make_wav(), "audio/wav")},
+    )
+    assert transcription.status_code == 200
+    assert transcription.json()["transcript"] == provider.transcript
+    assert transcription.json()["provider"] == "gemini"
+    assert len(provider.transcribe_calls) == 1
+
+    extracted = api_request(
+        "POST", "/api/bill/extract",
+        json={"transcript": transcription.json()["transcript"], "customer_name": "Ramesh"},
+    )
+    assert extracted.status_code == 200
+    body = extracted.json()
+    assert [line["name"] for line in body["items"]] == ["Capacitor", "Labour"]
+    assert body["customer"] == "Ramesh"
+    assert body["total"] is None and body["whatsapp_text"] is None
+    assert len(provider.generate_calls) == 1
+
+
+def test_staged_extraction_rejects_blank_transcript():
+    response = api_request("POST", "/api/bill/extract", json={"transcript": "   "})
+    assert response.status_code == 400
+
+
 # ---------------------------------------------------------------- B01-B04
 def test_b01_one_part_with_explicit_price(monkeypatch):
     spy = use_provider(
