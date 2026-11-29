@@ -230,6 +230,32 @@ button:disabled{cursor:not-allowed}
 @media(max-width:720px){.scenario-picker-grid{grid-template-columns:1fr}.scenario-choice{min-height:0}}
 @media(prefers-reduced-motion:reduce){.scenario-choice{transition:none}.scenario-choice:hover{transform:none}}
 
+/* Phase 1 recording and diagnosis quality-of-life */
+.recording-signal.is-processing{border-color:#e8dfc8;background:#fffaf0;color:#806b43}
+.recording-signal.is-processing .recording-signal-dot{background:#d9a33d;box-shadow:0 0 0 4px rgba(217,163,61,.14)}
+.record-zone .waveform{display:flex;align-items:center;justify-content:center;gap:3px;height:44px;margin:13px auto 0;max-width:320px;overflow:hidden}
+.record-zone .waveform i{display:block;width:3px;min-height:4px;border-radius:4px;background:#2ca365;transition:height .12s ease}
+.record-zone.is-recording{border-color:#d9e9dc;background:#f8fcf8}
+.record-zone.is-recording .record-button{box-shadow:0 0 0 7px rgba(44,163,101,.12)}
+.diagnosis-loading-state{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px}
+.diagnosis-loading-state>div:nth-child(2) p{margin:5px 0 0}
+.diagnosis-skeleton{grid-column:1/-1;display:grid;gap:8px;margin-top:5px}
+.diagnosis-skeleton i{display:block;height:11px;border-radius:6px;background:linear-gradient(90deg,#edf0eb 25%,#f7f8f5 50%,#edf0eb 75%);background-size:200% 100%;animation:diagnosisShimmer 1.4s ease-in-out infinite}
+.diagnosis-skeleton i:nth-child(2){width:82%}.diagnosis-skeleton i:nth-child(3){width:61%}
+@keyframes diagnosisShimmer{to{background-position:-200% 0}}
+.diagnosis-empty-state{display:grid;justify-items:start;gap:7px;padding:22px 18px;text-align:left}
+.diagnosis-empty-mark{display:grid;place-items:center;width:34px;height:34px;border-radius:9px;background:#f3f5f0;color:#6b806e;font-size:21px}
+.diagnosis-empty-state strong{color:#3e5142;font-size:12px}
+.diagnosis-empty-state p{max-width:560px;margin:0;color:#849087;font-size:10px;line-height:1.6}
+.diagnosis-section-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.quiet-copy-button{flex:0 0 auto;border:1px solid #dce6dc;border-radius:6px;padding:5px 9px;background:#fff;color:#4c7054;font-size:8px;font-weight:750}
+.quiet-copy-button:hover{border-color:#9ab99e;background:#f7fbf6}
+.diagnosis-error .diagnosis-retry{margin-top:10px}
+.result-panel:not(.is-demo-result) .fault-title,.result-panel:not(.is-demo-result) .diagnosis-transcript,.result-panel:not(.is-demo-result) .safety-alert,.result-panel:not(.is-demo-result) .confirmation-question,.result-panel:not(.is-demo-result) .causes-block,.result-panel:not(.is-demo-result) .repair-steps,.result-panel:not(.is-demo-result) .source-note,.result-panel:not(.is-demo-result) .spoken-summary{animation:demoFindingReveal .28s ease both}
+.result-panel:not(.is-demo-result) .diagnosis-transcript{animation-delay:45ms}.result-panel:not(.is-demo-result) .safety-alert,.result-panel:not(.is-demo-result) .confirmation-question{animation-delay:90ms}.result-panel:not(.is-demo-result) .causes-block{animation-delay:135ms}.result-panel:not(.is-demo-result) .repair-steps{animation-delay:180ms}.result-panel:not(.is-demo-result) .source-note{animation-delay:225ms}.result-panel:not(.is-demo-result) .spoken-summary{animation-delay:270ms}
+@media(max-width:560px){.diagnosis-loading-state{grid-template-columns:auto minmax(0,1fr)}.diagnosis-empty-state{padding:17px 13px}.quiet-copy-button{padding:6px 10px}}
+@media(prefers-reduced-motion:reduce){.record-zone .waveform i,.diagnosis-skeleton i{animation:none!important;transition:none!important}.result-panel:not(.is-demo-result) .fault-title,.result-panel:not(.is-demo-result) .diagnosis-transcript,.result-panel:not(.is-demo-result) .safety-alert,.result-panel:not(.is-demo-result) .confirmation-question,.result-panel:not(.is-demo-result) .causes-block,.result-panel:not(.is-demo-result) .repair-steps,.result-panel:not(.is-demo-result) .source-note,.result-panel:not(.is-demo-result) .spoken-summary{animation:none!important}}
+
 /* Diagnosis text-to-speech playback */
 .spoken-summary{flex-wrap:wrap}
 .spoken-summary>div:first-child{min-width:0;flex:1}
