@@ -158,8 +158,12 @@ class GeminiProvider:
         self,
         contents: list[str | types.Part],
         response_model: type[ModelT],
+        *,
+        max_output_tokens: int = 512,
     ) -> ModelT:
-        text = await self._generate(contents, response_model)
+        text = await self._generate(
+            contents, response_model, max_output_tokens=max_output_tokens
+        )
         try:
             return response_model.model_validate_json(text)
         except (ValidationError, ValueError):
