@@ -100,7 +100,7 @@ class BillConfirmRequest(BaseModel):
 
     customer: str | None = Field(default=None, max_length=80)
     items: list[BillItemDraft] = Field(min_length=1, max_length=50)
-    unsupported_mentions: list[str] = Field(default_factory=list, max_length=20)
+    unsupported_mentions: list[str] = Field(default_factory=list, max_length=25)
 
 
 class ConfirmedBillItem(BillItem):

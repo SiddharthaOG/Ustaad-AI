@@ -19,11 +19,15 @@ from .safety import safety_strings_approved
 from .schemas import (
     ApiErrorResponse,
     BillConfirmRequest,
+    BillConfirmResponse,
+    BillExtractionResponse,
     DiagnosisResponse,
     HealthResponse,
     SupportedLanguage,
     TtsRequest,
 )
+from .services.billing import confirm_bill as confirm_bill_service
+from .services.billing import extract_bill as extract_bill_service
 from .services.diagnosis import diagnose as run_diagnosis
 
 
@@ -176,22 +180,34 @@ async def diagnose(
     )
 
 
-@app.post("/api/bill", tags=["billing"])
+@app.post("/api/bill", response_model=BillExtractionResponse, tags=["billing"])
 async def extract_bill(
     request: Request,
     audio: UploadFile = File(...),
     lang: SupportedLanguage = Form(default="hinglish"),
     customer_name: str | None = Form(default=None, max_length=80),
 ):
-    # Billing shares the same server-side media boundary; extraction is Person B's workstream.
-    await validate_audio_upload(audio)
-    return not_ready(request, "bill extraction")
+    validated_audio = await validate_audio_upload(audio)
+    provider = get_gemini_provider(request)
+    return await extract_bill_service(
+        audio=validated_audio,
+        language=lang,
+        customer_name=customer_name,
+        provider=provider,
+    )
 
 
-@app.post("/api/bill/confirm", tags=["billing"])
+@app.post("/api/bill/confirm", response_model=BillConfirmResponse, tags=["billing"])
 async def confirm_bill(request: Request, payload: BillConfirmRequest):
-    # Billing confirmation remains a separate workstream; no calculations are performed here.
-    return not_ready(request, "bill confirmation")
+    try:
+        return confirm_bill_service(payload)
+    except ValueError:
+        return api_error(
+            request,
+            status_code=400,
+            code="INVALID_REQUEST",
+            message="The bill amount exceeds the supported maximum.",
+        )
 
 
 @app.post("/api/tts", tags=["speech"])

@@ -171,16 +171,6 @@ def test_diagnosis_rejects_wrong_image_media_type():
     assert response.json()["error"]["code"] == "UNSUPPORTED_MEDIA_TYPE"
 
 
-def test_bill_audio_uses_same_server_validation_then_returns_stub():
-    response = api_request(
-        "POST",
-        "/api/bill",
-        data={"lang": "hi", "customer_name": "Ramesh"},
-        files={"audio": ("sample.wav", make_wav(), "audio/wav")},
-    )
-    assert_not_ready(response, "bill extraction")
-
-
 def test_bill_rejects_invalid_audio():
     response = api_request(
         "POST",
@@ -190,27 +180,6 @@ def test_bill_rejects_invalid_audio():
     )
     assert response.status_code == 400
     assert response.json()["error"]["code"] == "AUDIO_INVALID"
-
-
-def test_bill_confirmation_route_remains_stub():
-    response = api_request(
-        "POST",
-        "/api/bill/confirm",
-        json={
-            "customer": "Ramesh",
-            "items": [
-                {
-                    "name": "Capacitor",
-                    "qty": "1",
-                    "unit": "piece",
-                    "unit_price": "250.00",
-                    "kind": "part",
-                }
-            ],
-            "unsupported_mentions": [],
-        },
-    )
-    assert_not_ready(response, "bill confirmation")
 
 
 def test_tts_route_returns_wav_audio_with_fake_provider(monkeypatch):
