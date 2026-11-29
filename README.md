@@ -202,7 +202,7 @@ python -m pytest -q backend\tests
 - Diagnosis grounding is limited to entries that pass the backend's verification rules. Unsupported equipment or codes must remain ungrounded.
 - Hindi/Hinglish speech quality can vary by model and input; generated audio should be reviewed before relying on it.
 - The three workshop narratives contain fictional customers and scenario data for demonstration.
-- Billing fixtures are illustrative until the separate billing backend integration is complete. Do not treat them as authoritative prices, invoices, payments or sent WhatsApp messages.
+- The live billing backend is integrated. Prepared workshop roleplays use clearly labelled illustrative items but send them through real backend confirmation; their PDFs are marked DEMO ONLY and are not invoices or payment records.
 - The product is a prototype and does not replace qualified technical judgement, manufacturer documentation or applicable safety procedures.
 
 ## Project documentation

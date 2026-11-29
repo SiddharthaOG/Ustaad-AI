@@ -129,7 +129,8 @@ def test_staged_transcription_then_extraction_round_trip(monkeypatch):
     body = extracted.json()
     assert [line["name"] for line in body["items"]] == ["Capacitor", "Labour"]
     assert body["customer"] == "Ramesh"
-    assert body["total"] is None and body["whatsapp_text"] is None
+    assert body["total"] is None and body["total_complete"] is False
+    assert "whatsapp_text" not in body
     assert len(provider.generate_calls) == 1
 
 
@@ -163,7 +164,7 @@ def test_b01_one_part_with_explicit_price(monkeypatch):
     ]
     assert body["total"] is None
     assert body["total_complete"] is False
-    assert body["whatsapp_text"] is None
+    assert "whatsapp_text" not in body
     assert body["provider"] == "gemini"
     assert isinstance(body["latency_ms"], int) and body["latency_ms"] >= 0
     assert spy.transcribe_calls[0][0].sample_rate == 16_000
@@ -186,7 +187,7 @@ def test_b02_multiple_parts_are_separate_line_items(monkeypatch):
     assert [item["name"] for item in body["items"]] == ["Connector", "Sensor"]
     assert body["total"] is None
     assert body["total_complete"] is False
-    assert body["whatsapp_text"] is None
+    assert "whatsapp_text" not in body
 
 
 def test_b03_quantities_are_preserved(monkeypatch):
@@ -201,7 +202,7 @@ def test_b03_quantities_are_preserved(monkeypatch):
     assert body["items"][0]["qty"] == "2"
     assert body["total"] is None
     assert body["total_complete"] is False
-    assert body["whatsapp_text"] is None
+    assert "whatsapp_text" not in body
 
 
 def test_b04_labour_is_represented_exactly_once(monkeypatch):
@@ -223,7 +224,7 @@ def test_b04_labour_is_represented_exactly_once(monkeypatch):
     assert labour_lines[0]["name"] == "Labour"
     assert body["total"] is None
     assert body["total_complete"] is False
-    assert body["whatsapp_text"] is None
+    assert "whatsapp_text" not in body
 
 
 # ---------------------------------------------------------------- B05-B06
@@ -240,7 +241,7 @@ def test_b05_unknown_price_needs_confirmation_and_total_is_null(monkeypatch):
     assert body["items"][0]["needs_confirmation"] is True
     assert body["total"] is None
     assert body["total_complete"] is False
-    assert body["whatsapp_text"] is None
+    assert "whatsapp_text" not in body
 
 
 def test_b06_known_price_kept_unknown_keeps_total_null(monkeypatch):
@@ -263,7 +264,7 @@ def test_b06_known_price_kept_unknown_keeps_total_null(monkeypatch):
     assert unknown["needs_confirmation"] is True
     assert body["total"] is None
     assert body["total_complete"] is False
-    assert body["whatsapp_text"] is None
+    assert "whatsapp_text" not in body
 
 
 # ------------------------------------------------------- B07-B09, B10-B11
@@ -340,7 +341,7 @@ def test_b13_unintelligible_recording_fails_safe(monkeypatch):
     assert body["items"] == []
     assert body["total"] is None
     assert body["total_complete"] is False
-    assert body["whatsapp_text"] is None
+    assert "whatsapp_text" not in body
     assert body["unsupported_mentions"] == [
         "The recording was not clear enough to identify a bill."
     ]
@@ -393,7 +394,7 @@ def test_b18_repeated_identical_mentions_are_preserved_and_flagged(monkeypatch):
     assert len(body["items"]) == 2
     assert any("Possible duplicate line item" in mention for mention in body["unsupported_mentions"])
     assert body["total"] is None
-    assert body["whatsapp_text"] is None
+    assert "whatsapp_text" not in body
 
 
 # ---------------------------------------------------------------- B19-B20
@@ -404,7 +405,7 @@ def test_b19_incomplete_bill_has_no_receipt():
     assert body["subtotal"] is None
     assert body["total"] is None
     assert body["total_complete"] is False
-    assert body["whatsapp_text"] is None
+    assert "whatsapp_text" not in body
 
 
 def test_unresolved_mentions_block_totals_and_receipt():
@@ -418,10 +419,10 @@ def test_unresolved_mentions_block_totals_and_receipt():
     assert body["subtotal"] is None
     assert body["total"] is None
     assert body["total_complete"] is False
-    assert body["whatsapp_text"] is None
+    assert "whatsapp_text" not in body
 
 
-def test_b20_complete_bill_receipt_matches_documented_format():
+def test_b20_complete_bill_returns_authoritative_totals_and_customer():
     body = post_confirm(
         confirm_payload(
             [
@@ -435,17 +436,8 @@ def test_b20_complete_bill_receipt_matches_documented_format():
     assert body["subtotal"] == "750.00"
     assert body["total"] == "750.00"
     assert body["total_complete"] is True
-    assert body["whatsapp_text"] == (
-        "Ustaad AI · Service bill\n"
-        "Customer: Ramesh Kumar\n"
-        "\n"
-        "Items:\n"
-        "• Capacitor — 1 piece × ₹450.00 = ₹450.00\n"
-        "• Labour — 1 job × ₹300.00 = ₹300.00\n"
-        "\n"
-        "Total: ₹750.00\n"
-        "(No GST included)"
-    )
+    assert body["customer"] == "Ramesh Kumar"
+    assert "whatsapp_text" not in body
 
 
 # ------------------------------------------------------- request validation
@@ -617,7 +609,7 @@ def test_zero_price_explicit_free_item_is_complete():
     assert body["items"][0]["needs_confirmation"] is False
     assert body["total"] == "0.00"
     assert body["total_complete"] is True
-    assert "Total: ₹0.00" in body["whatsapp_text"]
+    assert body["subtotal"] == "0.00"
 
 
 def test_unicode_customer_and_items_are_preserved(monkeypatch):
@@ -635,18 +627,18 @@ def test_unicode_customer_and_items_are_preserved(monkeypatch):
     assert body["items"][0]["name"] == "केपेसिटर"
     assert body["total"] is None
     assert body["total_complete"] is False
-    assert body["whatsapp_text"] is None
+    assert "whatsapp_text" not in body
 
-def test_newlines_in_confirmed_names_are_sanitized_in_receipt():
+def test_newlines_in_confirmed_names_remain_structured_data():
     body = post_confirm(
         confirm_payload(
             [confirm_item(name="Cap\nacitor", unit_price="10.00")], customer="Ra\nmesh"
         )
     ).json()
-    receipt_lines = body["whatsapp_text"].split("\n")
-    assert receipt_lines[1] == "Customer: Ra mesh"
-    assert "Cap acitor" in receipt_lines[4]
-    assert len(receipt_lines) == 8  # no injected lines
+    assert body["customer"] == "Ra\nmesh"
+    assert body["items"][0]["name"] == "Cap\nacitor"
+    assert body["total"] == "10.00"
+    assert "whatsapp_text" not in body
 
 
 def test_request_ids_are_present_on_success_and_failure():
@@ -669,7 +661,7 @@ def test_model_customer_is_never_invented_from_noise(monkeypatch):
     assert body["customer"] is None
     assert body["total"] is None
     assert body["total_complete"] is False
-    assert body["whatsapp_text"] is None
+    assert "whatsapp_text" not in body
     assert set(body["items"][0]) == {
         "name", "qty", "unit", "unit_price", "kind", "needs_confirmation"
     }

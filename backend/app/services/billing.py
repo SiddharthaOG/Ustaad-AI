@@ -1,12 +1,12 @@
-"""Billing service: extraction orchestration, Decimal totals and receipts.
+"""Billing service: extraction orchestration and authoritative Decimal totals.
 
 The flow mirrors `services/diagnosis.py`: the route validates media, resolves
 the shared provider and calls this service with validated inputs. The model
 proposes candidate data only; Python re-validates it against the frozen
-schemas, performs every financial calculation with ``Decimal`` (never
-``float``), and generates the WhatsApp receipt text. Extraction always remains a draft. Confirmation is complete only when every
-required price is explicit and every unsupported mention has been reviewed;
-otherwise aggregate totals and the shareable receipt are withheld.
+schemas and performs every financial calculation with ``Decimal`` (never
+``float``). Extraction always remains a draft. Confirmation is complete only
+when every required price is explicit and every unsupported mention has been
+reviewed; otherwise aggregate totals are withheld.
 
 Documented bound: item and bill amounts are capped at one trillion rupees
 (10^12). The frozen schemas cap unit prices at 12 integer digits and
@@ -16,7 +16,6 @@ arithmetic abuse.
 
 from __future__ import annotations
 
-import re
 import time
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -133,39 +132,6 @@ def _sum_line_totals(totals: Sequence[str]) -> str:
     return format(_quantize_money(total), ".2f")
 
 
-# ------------------------------------------------------------------ receipts
-_CONTROL_CHARS = re.compile(r"[\x00-\x1f\x7f]+")
-
-
-def _sanitize_line(value: str) -> str:
-    """Collapse control characters (including newlines) into single spaces."""
-    return _CONTROL_CHARS.sub(" ", value).strip()
-
-
-def format_receipt(customer: str | None, items: Sequence[ConfirmedBillItem], total: str) -> str:
-    """Format a complete bill as WhatsApp-ready plain text.
-
-    The receipt total is the formatted backend ``total`` itself (no digit
-    grouping), so the two can never disagree. The MVP never claims payment:
-    no GST, no discounts, and never the word "paid".
-    """
-    lines = ["Ustaad AI · Service bill"]
-    name = _sanitize_line(customer or "")
-    if name:
-        lines.append(f"Customer: {name}")
-    lines.append("")
-    lines.append("Items:")
-    for item in items:
-        lines.append(
-            f"• {_sanitize_line(item.name)} — {_sanitize_line(item.qty)} "
-            f"{_sanitize_line(item.unit)} × ₹{item.unit_price} = ₹{item.line_total}"
-        )
-    lines.append("")
-    lines.append(f"Total: ₹{total}")
-    lines.append("(No GST included)")
-    return "\n".join(lines)
-
-
 # -------------------------------------------------------------- normalizing
 @dataclass(frozen=True)
 class _Draft:
@@ -261,19 +227,17 @@ class _SettledBill:
     subtotal: str | None
     total: str | None
     complete: bool
-    whatsapp_text: str | None
 
 
 def _settle_bill(
-    customer: str | None,
     drafts: Sequence[BillItemDraft],
     *,
     has_unresolved_mentions: bool = False,
 ) -> _SettledBill:
     """Recalculate every amount; unresolved prices or mentions block completion.
 
-    Shared by extraction and confirmation so the arithmetic, the completeness
-    rule and the receipt have exactly one implementation.
+    Shared by confirmation paths so the arithmetic and completeness rule
+    have exactly one implementation.
     """
     items: list[ConfirmedBillItem] = []
     totals: list[str] = []
@@ -299,10 +263,10 @@ def _settle_bill(
         )
 
     if not complete:
-        return _SettledBill(items, None, None, False, None)
+        return _SettledBill(items, None, None, False)
 
     total = _sum_line_totals(totals)
-    return _SettledBill(items, total, total, True, format_receipt(customer, items, total))
+    return _SettledBill(items, total, total, True)
 
 
 def _elapsed_ms(started: float) -> int:
@@ -328,7 +292,6 @@ async def extract_bill_from_transcript(
             unsupported_mentions=[UNCLEAR_AUDIO_MENTION],
             total=None,
             total_complete=False,
-            whatsapp_text=None,
             provider="gemini",
             latency_ms=_elapsed_ms(started),
         )
@@ -346,7 +309,6 @@ async def extract_bill_from_transcript(
         unsupported_mentions=draft.unsupported_mentions,
         total=None,
         total_complete=False,
-        whatsapp_text=None,
         provider="gemini",
         latency_ms=_elapsed_ms(started),
     )
@@ -381,14 +343,13 @@ def confirm_bill(payload: BillConfirmRequest) -> BillConfirmResponse:
     """Recalculate the mechanic-confirmed draft from scratch."""
     customer = _normalize_customer(payload.customer)
     settled = _settle_bill(
-        customer,
         payload.items,
         has_unresolved_mentions=bool(payload.unsupported_mentions),
     )
     return BillConfirmResponse(
+        customer=customer,
         items=settled.items,
         subtotal=settled.subtotal,
         total=settled.total,
         total_complete=settled.complete,
-        whatsapp_text=settled.whatsapp_text,
     )

@@ -65,4 +65,4 @@ The workspace at `/workspace` must share the same palette, typography and compon
 
 ## Product truth
 
-The landing page must not imply unsupported capabilities. The MVP focuses on Hindi/Hinglish voice diagnosis, optional photo input, verified fault-code grounding, spoken guidance with safety first, voice billing with editable line items, WhatsApp sharing and an installable PWA. Other languages, PDF receipts, history and offline mode remain roadmap items until implemented.
+The landing page must not imply unsupported capabilities. The MVP focuses on Hindi/Hinglish voice diagnosis, optional photo input, verified fault-code grounding, spoken guidance with safety first, voice billing with editable line items, confirmed customer-copy PDF output and an installable PWA. Other languages, persistent bill history and offline mode remain roadmap items until implemented.

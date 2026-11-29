@@ -6,7 +6,8 @@ import { useLiveTranscript } from "@/lib/audio/use-live-transcript";
 import { validateDiagnosisWav } from "@/lib/media-validation";
 import { ustaadApi, UstaadApiError } from "@/lib/api/client";
 import type { BillConfirmResponse, BillExtractionResponse, BillItem } from "@/lib/api/contracts";
-import { demoBillExtraction, demoWorkshopBillExtraction, demoAmitBillExtraction, demoImranBillExtraction, demoConfirmBill } from "@/lib/api/billing-demo";
+import { demoBillExtraction, demoWorkshopBillExtraction, demoAmitBillExtraction, demoImranBillExtraction } from "@/lib/api/billing-demo";
+import { canCreateReceipt, createReceiptMeta, type ReceiptMeta } from "@/lib/api/billing-receipt";
 
 type EditableBillItem = BillItem & { id: string };
 type RecentBill = {
@@ -17,6 +18,7 @@ type RecentBill = {
   unsupportedMentions: string[];
   confirmed: BillConfirmResponse | null;
   demoMode: boolean;
+  receiptMeta?: ReceiptMeta | null;
 };
 const STORAGE_KEY = "ustaad-ai:recent-bills:v1";
 const money = (value: number | string) => Number(value).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -36,11 +38,10 @@ function toEditableItems(items: BillItem[]): EditableBillItem[] {
 function isBillConfirmResponse(value: unknown): value is BillConfirmResponse {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const result = value as Partial<BillConfirmResponse>;
-  return Array.isArray(result.items) && typeof result.total_complete === "boolean" &&
+  return (result.customer === undefined || result.customer === null || typeof result.customer === "string") && Array.isArray(result.items) && typeof result.total_complete === "boolean" &&
     (result.subtotal === null || typeof result.subtotal === "string") &&
     (result.total === null || typeof result.total === "string") &&
-    (result.whatsapp_text === null || typeof result.whatsapp_text === "string") &&
-    (result.total_complete ? typeof result.subtotal === "string" && typeof result.total === "string" && typeof result.whatsapp_text === "string" : result.subtotal === null && result.total === null && result.whatsapp_text === null);
+    (result.total_complete ? typeof result.subtotal === "string" && typeof result.total === "string" : result.subtotal === null && result.total === null);
 }
 
 function isRecentBill(value: unknown): value is RecentBill {
@@ -52,7 +53,9 @@ function isRecentBill(value: unknown): value is RecentBill {
       typeof line.unit === "string" && (line.kind === "part" || line.kind === "labour") &&
       (line.unit_price === null || typeof line.unit_price === "string") && typeof line.needs_confirmation === "boolean") &&
     Array.isArray(item.unsupportedMentions) && item.unsupportedMentions.every((entry) => typeof entry === "string") &&
-    typeof item.demoMode === "boolean" && (item.confirmed === null || typeof item.confirmed === "object");
+    typeof item.demoMode === "boolean" && (item.confirmed === null || typeof item.confirmed === "object") &&
+    (item.receiptMeta === undefined || item.receiptMeta === null ||
+      (typeof item.receiptMeta.reference === "string" && typeof item.receiptMeta.issuedAt === "string"));
 }
 
 export function BillingWorkflow({ active, initialCustomer = "", initialJobDescription = "", startRoleplay = false, roleplayVariant = "rajesh" }: { active: boolean; initialCustomer?: string; initialJobDescription?: string; startRoleplay?: boolean; roleplayVariant?: "rajesh" | "amit" | "imran" }) {
@@ -78,6 +81,7 @@ export function BillingWorkflow({ active, initialCustomer = "", initialJobDescri
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [confirmedBill, setConfirmedBill] = useState<BillConfirmResponse | null>(null);
+  const [receiptMeta, setReceiptMeta] = useState<ReceiptMeta | null>(null);
   const [demoMode, setDemoMode] = useState(false);
   const [billingGuideStep, setBillingGuideStep] = useState(-1);
   const [recentBills, setRecentBills] = useState<RecentBill[]>([]);
@@ -90,6 +94,11 @@ export function BillingWorkflow({ active, initialCustomer = "", initialJobDescri
     setNotice(initialCustomer + "'s job context carried over from the selected scenario. Load the clearly labelled sample extraction to review illustrative items and labour.");
     setBillingGuideStep(0);
   }, [active, initialCustomer, initialJobDescription, startRoleplay]);
+
+  const clearConfirmedBill = () => {
+    setConfirmedBill(null);
+    setReceiptMeta(null);
+  };
 
   const audioUrl = recorder.audioUrl || uploadedUrl;
   const recorderStatus = recorder.status;
@@ -137,7 +146,7 @@ export function BillingWorkflow({ active, initialCustomer = "", initialJobDescri
 
   const startRecording = () => {
     clearUploaded();
-    setItems([]); setUnsupportedMentions([]); setExtractionTranscript(""); setConfirmedBill(null); setNotice("");
+    setItems([]); setUnsupportedMentions([]); setExtractionTranscript(""); clearConfirmedBill(); setNotice("");
     setDemoMode(false);
     setJobDescription("");
     setError("");
@@ -164,7 +173,7 @@ export function BillingWorkflow({ active, initialCustomer = "", initialJobDescri
     liveText.clear();
     setJobDescription("");
     recorder.clear();
-    setItems([]); setUnsupportedMentions([]); setExtractionTranscript(""); setConfirmedBill(null); setNotice("");
+    setItems([]); setUnsupportedMentions([]); setExtractionTranscript(""); clearConfirmedBill(); setNotice("");
     setDemoMode(false);
     const result = await validateDiagnosisWav(file);
     if (!result.valid) {
@@ -193,7 +202,7 @@ export function BillingWorkflow({ active, initialCustomer = "", initialJobDescri
     setCustomer(typeof response.customer === "string" ? response.customer : customer);
     setProvider(response.provider || (isDemo ? "demo-fixture" : "unknown"));
     setLatency(typeof response.latency_ms === "number" ? Math.max(0, response.latency_ms) : null);
-    setConfirmedBill(null);
+    clearConfirmedBill();
     setDemoMode(isDemo);
     setError("");
     setNotice(omittedCount ? `${omittedCount} incomplete row(s) were omitted. Complete the remaining lines and add omitted items manually.` : isDemo ? "Demo extraction loaded. Edit the items and confirm the prices to complete the sample bill." : "Items extracted. Review every line and resolve every flagged mention before confirming.");
@@ -232,7 +241,7 @@ export function BillingWorkflow({ active, initialCustomer = "", initialJobDescri
           customer: customer.trim() || null,
           items: [],
           unsupported_mentions: ["The recording was not clear enough to identify a bill. Please record it again, closer to the microphone."],
-          total: null, total_complete: false, whatsapp_text: null,
+          total: null, total_complete: false,
           provider: transcription.provider, latency_ms: transcription.latency_ms,
         }, false);
         return;
@@ -280,7 +289,7 @@ export function BillingWorkflow({ active, initialCustomer = "", initialJobDescri
       if (patch.unit_price !== undefined) next.needs_confirmation = patch.unit_price === null || patch.unit_price.trim() === "";
       return next;
     }));
-    setConfirmedBill(null);
+    clearConfirmedBill();
     setNotice(""); setError("");
   };
 
@@ -289,13 +298,13 @@ export function BillingWorkflow({ active, initialCustomer = "", initialJobDescri
       id: makeId(), name: "", qty: "1", unit: "piece", unit_price: null,
       kind: "part", needs_confirmation: true,
     }]);
-    setConfirmedBill(null);
+    clearConfirmedBill();
     setNotice(""); setError("");
   };
 
   const removeItem = (id: string) => {
     setItems((current) => current.filter((item) => item.id !== id));
-    setConfirmedBill(null);
+    clearConfirmedBill();
     setNotice(""); setError("");
   };
 
@@ -319,26 +328,25 @@ export function BillingWorkflow({ active, initialCustomer = "", initialJobDescri
       return;
     }
     setConfirming(true);
-    setConfirmedBill(null);
+    clearConfirmedBill();
     setError("");
     setNotice("");
     const demoItems: BillItem[] = items.map(({ name, qty, unit, unit_price, kind, needs_confirmation }) => ({ name, qty, unit, unit_price, kind, needs_confirmation }));
     const requestItems = demoItems.map(({ name, qty, unit, unit_price, kind }) => ({ name, qty, unit, unit_price, kind }));
     try {
-      const response: unknown = demoMode
-        ? demoConfirmBill(customer.trim() || null, demoItems, unsupportedMentions)
-        : await ustaadApi.confirmBill({
-            customer: customer.trim() || null,
-            items: requestItems,
-            unsupported_mentions: unsupportedMentions,
-          }, { timeoutMs: 30_000 });
+      const response: unknown = await ustaadApi.confirmBill({
+        customer: customer.trim() || null,
+        items: requestItems,
+        unsupported_mentions: unsupportedMentions,
+      }, { timeoutMs: 30_000 });
       if (!isBillConfirmResponse(response)) throw new Error("The confirmation service returned an incomplete response. Please retry.");
       setConfirmedBill(response);
+      setReceiptMeta(canCreateReceipt(response) ? createReceiptMeta(new Date(), makeId()) : null);
       if (startRoleplay && response.total_complete) setBillingGuideStep(2);
       if (!response.total_complete || response.total === null) {
-        setNotice("The bill is saved as incomplete. Confirm every missing price before sharing.");
+        setNotice("The bill is saved as incomplete. Confirm every missing price before saving a customer PDF.");
       } else {
-        setNotice(demoMode ? "Demo confirmation complete. This is a simulated backend total." : "Backend confirmed the bill total.");
+        setNotice(demoMode ? "Sample items confirmed by the backend. The PDF is marked as demo data." : "Backend confirmed the bill total.");
       }
     } catch (reason) {
       setError(reason instanceof UstaadApiError ? reason.message : reason instanceof Error ? reason.message : "Could not confirm the bill. Please try again.");
@@ -360,6 +368,7 @@ export function BillingWorkflow({ active, initialCustomer = "", initialJobDescri
       unsupportedMentions,
       confirmed: confirmedBill,
       demoMode,
+      receiptMeta,
     };
     const updated = [record, ...recentBills].slice(0, 10);
     try {
@@ -376,6 +385,7 @@ export function BillingWorkflow({ active, initialCustomer = "", initialJobDescri
     setItems(toEditableItems(bill.items));
     setUnsupportedMentions(bill.unsupportedMentions);
     setConfirmedBill(bill.confirmed);
+    setReceiptMeta(bill.receiptMeta ?? (canCreateReceipt(bill.confirmed) ? createReceiptMeta(new Date(), makeId()) : null));
     setDemoMode(bill.demoMode);
     setError("");
     setNotice("Draft restored.");
@@ -391,18 +401,51 @@ export function BillingWorkflow({ active, initialCustomer = "", initialJobDescri
     }
   };
 
+  const saveReceiptPdf = () => {
+    if (!canCreateReceipt(confirmedBill) || !receiptMeta) return;
+    const originalTitle = document.title;
+    document.title = `Ustaad-Service-Bill-${receiptMeta.reference}`;
+    const restoreTitle = () => { document.title = originalTitle; };
+    window.addEventListener("afterprint", restoreTitle, { once: true });
+    window.print();
+    window.setTimeout(restoreTitle, 1500);
+  };
+
   const audioName = recorder.audioBlob ? "Recorded voice note" : uploadedFile?.name;
 
   return (
     <div className="billing-layout billing-workflow">
-      {billingGuideStep >= 0 && <aside className="workshop-coach billing-workshop-coach" role="status" aria-live="polite"><div className="workshop-coach-top"><span>THE CUSTOMER JOURNEY / BILLING</span><span>{billingGuideStep+1}/3</span></div><div className="workshop-coach-progress"><i style={{width:((billingGuideStep+1)/3*100)+'%'}} /></div><h3>{({0:"Let's prepare the customer handoff.",1:"Review the parts and labour.",2:"A clear handoff for the customer."})[billingGuideStep]}</h3><p>{({0:"The selected customer's job context has carried into billing. Click Load sample demo bill to populate clearly labelled illustrative items and labour. This is a demonstration fixture, not a live billing API response.",1:"Check each line item, quantity and price. Review every flagged mention too; add any missing charge or remove an accidental duplicate before marking it resolved. Confirm only when the bill is complete.",2:"The sample bill is confirmed. You can inspect the WhatsApp preview, but no message has been sent and no real payment, invoice or repair record was created. This is a simulated customer handoff."})[billingGuideStep]}</p>{billingGuideStep===2 && <button type="button" className="workshop-primary workshop-coach-action" onClick={()=>setBillingGuideStep(-1)}>Finish the workshop demo <span>-&gt;</span></button>}<button type="button" className="workshop-coach-skip" onClick={()=>setBillingGuideStep(-1)}>Close guide</button></aside>}
+      {confirmedBill && canCreateReceipt(confirmedBill) && receiptMeta && (
+        <section className="billing-print-receipt" aria-label="Printable service bill">
+          <header className="billing-print-header">
+            <div className="billing-print-brand">ustaad<span>.ai</span><small>Workshop service summary</small></div>
+            <div className="billing-print-title"><strong>{demoMode ? "SAMPLE SERVICE BILL" : "SERVICE BILL"}</strong><small>Customer copy</small></div>
+          </header>
+          {demoMode && <div className="billing-print-demo">DEMO ONLY · ILLUSTRATIVE SAMPLE DATA · NOT A REAL BILL</div>}
+          <div className="billing-print-meta">
+            <div><span>Document reference</span><strong>{receiptMeta.reference}</strong></div>
+            <div><span>Issued</span><strong>{new Date(receiptMeta.issuedAt).toLocaleString("en-IN")}</strong></div>
+            <div><span>Customer</span><strong>{confirmedBill.customer?.trim() || customer.trim() || "Not provided"}</strong></div>
+          </div>
+          <table className="billing-print-table">
+            <thead><tr><th>#</th><th>Item / service</th><th>Type</th><th>Qty</th><th>Unit price</th><th>Amount</th></tr></thead>
+            <tbody>{confirmedBill.items.map((item, index) => (
+              <tr key={index}><td>{index + 1}</td><td>{item.name}</td><td>{item.kind === "labour" ? "Labour" : "Part"}</td><td>{item.qty} {item.unit}</td><td>₹{money(item.unit_price ?? "0")}</td><td>₹{money(item.line_total ?? "0")}</td></tr>
+            ))}</tbody>
+          </table>
+          <div className="billing-print-total"><span>Total confirmed</span><strong>₹{money(confirmedBill.total ?? "0")}</strong></div>
+          <div className="billing-print-notes"><p>No GST included.</p><p>Payment status is not recorded by Ustaad AI. This document is not a GST tax invoice or proof of payment.</p></div>
+          <footer>Prepared with Ustaad AI · Please retain this customer copy for your records.</footer>
+        </section>
+      )}
+      {billingGuideStep >= 0 && <aside className="workshop-coach billing-workshop-coach" role="status" aria-live="polite"><div className="workshop-coach-top"><span>THE CUSTOMER JOURNEY / BILLING</span><span>{billingGuideStep+1}/3</span></div><div className="workshop-coach-progress"><i style={{width:((billingGuideStep+1)/3*100)+'%'}} /></div><h3>{({0:"Let's prepare the customer handoff.",1:"Review the parts and labour.",2:"A clear handoff for the customer."})[billingGuideStep]}</h3><p>{({0:"The selected customer's job context has carried into billing. Click Load sample demo bill to populate clearly labelled illustrative items and labour. This is a demonstration fixture, not a live billing API response.",1:"Check each line item, quantity and price. Review every flagged mention too; add any missing charge or remove an accidental duplicate before marking it resolved. Confirm only when the bill is complete.",2:"The backend has confirmed the sample items and total. Save the clearly marked sample PDF to see the customer handoff. No real repair, invoice or payment record is created."})[billingGuideStep]}</p>{billingGuideStep===2 && <button type="button" className="workshop-primary workshop-coach-action" onClick={()=>setBillingGuideStep(-1)}>Finish the workshop demo <span>-&gt;</span></button>}<button type="button" className="workshop-coach-skip" onClick={()=>setBillingGuideStep(-1)}>Close guide</button></aside>}
 
       <section className="panel bill-capture">
         <div className="panel-heading"><div><span className="step-label">STEP 01 · DESCRIBE THE JOB</span><h2>What work did you do?</h2></div><span className="voice-badge"><span className="pulse" /> VOICE FIRST</span></div>
         <p className="panel-copy">Say the parts used and labour charged. Review the extracted lines before confirming.</p>
         <div className="billing-customer-inline">
           <label htmlFor="bill-customer">CUSTOMER NAME</label>
-          <input id="bill-customer" value={customer} disabled={loading || confirming} onChange={(event) => { setCustomer(event.target.value); setConfirmedBill(null); setNotice(""); }} placeholder="Customer name (optional)" />
+          <input id="bill-customer" value={customer} disabled={loading || confirming} onChange={(event) => { setCustomer(event.target.value); clearConfirmedBill(); setNotice(""); }} placeholder="Customer name (optional)" />
         </div>
         <label className="billing-field-label" htmlFor="bill-job-notes">JOB NOTES / LIVE TRANSCRIPT</label>
         <textarea id="bill-job-notes" value={liveText.transcript || jobDescription} onChange={(event) => { setJobDescription(event.target.value); liveText.setTranscript(event.target.value); }} placeholder="Describe the work, parts used and labour charged…" rows={4} />
@@ -434,7 +477,7 @@ export function BillingWorkflow({ active, initialCustomer = "", initialJobDescri
 
       <section className="panel bill-editor" aria-busy={loading || confirming}>
         <div className="bill-title-row"><div><span className="step-label">STEP 02 · REVIEW & CONFIRM</span><h2>Itemised bill</h2></div><span className={"draft-tag " + (demoMode ? "billing-demo-tag" : "billing-live-tag")}>{demoMode ? "SAMPLE DATA · DEMO" : confirmedBill?.total_complete ? "BACKEND CONFIRMED" : "LIVE DRAFT"}</span></div>
-        {demoMode && <div className="billing-mode-notice"><strong>Demonstration only</strong><span>These illustrative line items and prices are sample data. Confirmation is simulated and will not create a production bill.</span><button type="button" onClick={() => { setDemoMode(false); setItems([]); setUnsupportedMentions([]); setConfirmedBill(null); setExtractionTranscript(""); setNotice("Demo cleared. Record or upload a real job recording to create a production draft."); setError(""); }}>Exit demo</button></div>}
+        {demoMode && <div className="billing-mode-notice"><strong>Demonstration only</strong><span>These illustrative line items and prices are sample data. The backend confirms the arithmetic, but this does not create a real invoice or payment record.</span><button type="button" onClick={() => { setDemoMode(false); setItems([]); setUnsupportedMentions([]); clearConfirmedBill(); setExtractionTranscript(""); setNotice("Demo cleared. Record or upload a real job recording to create a production draft."); setError(""); }}>Exit demo</button></div>}
         {items.length === 0 ? (
           <div className="billing-empty"><strong>No items yet</strong><p>Record or upload a real job voice note and extract it to create a production bill draft. Demo sample data is available separately.</p></div>
         ) : (
@@ -458,7 +501,7 @@ export function BillingWorkflow({ active, initialCustomer = "", initialJobDescri
           </>
         )}
         {(missingPrices > 0 || unsupportedMentions.length > 0) && <div className="billing-confirm-guidance" role="status"><strong>Confirmation is blocked until the bill is complete.</strong>{missingPrices > 0 && <span>{missingPrices} line item(s) still need a confirmed unit price.</span>}{unsupportedMentions.length > 0 && <span>{unsupportedMentions.length} unresolved mention(s) need review below.</span>}</div>}
-        {unsupportedMentions.length > 0 && <div className="billing-unsupported"><strong>Unresolved mentions - review before confirming</strong><p>Check whether each mention changes the bill. Add any charge as a line item first; only then mark the mention resolved.</p><ul>{unsupportedMentions.map((mention, index) => <li key={`${mention}-${index}`}><span>{mention}</span><button type="button" disabled={loading || confirming} onClick={() => { setUnsupportedMentions((current) => current.filter((_, mentionIndex) => mentionIndex !== index)); setConfirmedBill(null); setNotice("Mention marked reviewed. Confirm only if it does not require another billable line."); }}>Mark reviewed &amp; resolved</button></li>)}</ul></div>}
+        {unsupportedMentions.length > 0 && <div className="billing-unsupported"><strong>Unresolved mentions - review before confirming</strong><p>Check whether each mention changes the bill. Add any charge as a line item first; only then mark the mention resolved.</p><ul>{unsupportedMentions.map((mention, index) => <li key={`${mention}-${index}`}><span>{mention}</span><button type="button" disabled={loading || confirming} onClick={() => { setUnsupportedMentions((current) => current.filter((_, mentionIndex) => mentionIndex !== index)); clearConfirmedBill(); setNotice("Mention marked reviewed. Confirm only if it does not require another billable line."); }}>Mark reviewed &amp; resolved</button></li>)}</ul></div>}
         <div className="billing-totals" aria-live="polite">
           <div><span>Provisional estimate</span><strong>{estimateComplete ? `₹${money(estimate)}` : "Incomplete"}</strong></div>
           <small>{missingPrices ? `${missingPrices} line(s) need price confirmation. ` : ""}Browser estimate only; backend confirmation is authoritative. No GST included.</small>
@@ -470,8 +513,11 @@ export function BillingWorkflow({ active, initialCustomer = "", initialJobDescri
           <button type="button" className="billing-secondary-button" onClick={saveDraft} disabled={items.length === 0 || loading || confirming}>Save draft</button>
           <button type="button" className={`primary-button ${billingGuideStep === 1 ? "tour-target" : ""}`} onClick={() => void confirmBill()} disabled={items.length === 0 || missingPrices > 0 || unsupportedMentions.length > 0 || confirming || loading}>{confirming ? "Confirming…" : unsupportedMentions.length > 0 ? "Resolve mentions first" : "Confirm totals"} <span>→</span></button>
         </div>
-        {confirmedBill?.whatsapp_text && (
-          <a className="billing-whatsapp-link" href={`https://wa.me/?text=${encodeURIComponent(confirmedBill.whatsapp_text)}`} target="_blank" rel="noopener noreferrer">{demoMode ? "Open demo WhatsApp preview" : "Open WhatsApp bill"} <span>↗</span></a>
+        {confirmedBill && canCreateReceipt(confirmedBill) && receiptMeta && (
+          <div className="billing-receipt-actions">
+            <button type="button" className="billing-pdf-button" onClick={saveReceiptPdf}>Save customer copy as PDF <span aria-hidden="true">↓</span></button>
+            <small>Opens the print dialog. Choose “Save as PDF” to create the receipt.</small>
+          </div>
         )}
         {confirmedBill?.total_complete && demoMode && (
           <section className="roleplay-finale" aria-live="polite">
@@ -479,12 +525,12 @@ export function BillingWorkflow({ active, initialCustomer = "", initialJobDescri
             <h3>A clearer, safer customer handoff.</h3>
             <div className="roleplay-finale-grid">
               <div><small>BEFORE USTAAD</small><strong>Unclear fault</strong><p>Customer reports a burning smell. Mechanic needs to prioritise safety and explain the next check.</p></div>
-              <div><small>WITH USTAAD</small><strong>One connected workflow</strong><p>Job context carried over, illustrative items reviewed, a demo total calculated, and a WhatsApp preview prepared. No repair or payment is claimed.</p></div>
+              <div><small>WITH USTAAD</small><strong>One connected workflow</strong><p>Job context carried over, illustrative items reviewed, the sample total confirmed by the backend, and a PDF customer copy prepared. No repair or payment is claimed.</p></div>
             </div>
-            <p className="roleplay-finale-note">This is a simulated demonstration, not a real repair record, payment, backend bill or sent WhatsApp message.</p>
+            <p className="roleplay-finale-note">This is a simulated demonstration, not a real repair record, payment or production invoice. The PDF is visibly marked as sample data.</p>
           </section>
         )}
-        <p className="no-gst">{demoMode ? "Demo confirmation is simulated; do not treat this as a production bill." : "No GST included · Share only after the backend confirms every price."}</p>
+        <p className="no-gst">{demoMode ? "Sample items are illustrative; the backend confirms the total and the PDF is marked as demo data." : "No GST included · Save a customer copy only after the backend confirms every price."}</p>
       </section>
 
       <section className="panel billing-recent">

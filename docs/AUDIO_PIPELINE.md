@@ -72,7 +72,7 @@ Run npm test from frontend. It currently runs:
 1. test:audio: resampling, PCM16 WAV encoding and legacy signature-helper checks.
 2. test:media: strict WAV validation, 15-second boundary, RIFF chunk parsing, malformed/truncated audio, codec/channel/sample-rate/size checks and JPEG extension/MIME/signature/size checks.
 3. test:diagnosis: demo scenarios, incomplete response normalization, KB grounding fail-closed behaviour and four-step cap.
-4. test:billing: missing-price handling, demo-only total calculation, decimal quantity rounding, WhatsApp text and numeric overflow.
+4. test:billing: missing-price handling, demo-only total calculation, decimal quantity rounding, PDF eligibility and numeric overflow.
 5. test:api: mocked health, diagnosis, extraction, confirmation and TTS requests; multipart/JSON payloads; structured errors; network failures; timeouts; caller cancellation; and malformed success JSON.
 
 These tests do not establish speech-to-text accuracy or real browser codec/device behaviour. source-pack/test_clips_diagnose.csv and source-pack/test_clips_billing.csv provide expected spoken phrases and interpretation fields, but they are text scripts rather than recorded audio. Real accuracy requires browser/device tests with recordings from technicians and the backend's chosen transcription/decoding implementation.
@@ -87,4 +87,4 @@ The central frontend API client uses the frozen contracts:
 - POST /api/bill/confirm (JSON draft items and unsupported mentions)
 - POST /api/tts (JSON text and language; playback remains pending backend support)
 
-The diagnosis and billing workflows are wired to these contracts. Until Person B implements the endpoints, use the explicitly labelled demo scenarios. Demo bill confirmation is a simulated backend response only; production totals and WhatsApp text must come from the backend.
+The diagnosis and billing workflows are wired to these contracts. Production bill totals and customer data come from backend confirmation; the frontend exposes print-to-PDF only for a complete confirmed response. The prepared roleplay uses a clearly labelled sample extraction fixture, but its edited line items go through the real confirmation endpoint; its PDF remains marked DEMO ONLY.

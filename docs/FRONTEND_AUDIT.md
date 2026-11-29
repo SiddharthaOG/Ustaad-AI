@@ -1,7 +1,9 @@
 # Ustaad AI — Frontend and Integration Audit
 
-Audit updated: 27 November 2026
+Historical snapshot: 27 November 2026 (pre-billing integration)
 Repository: `SiddharthaOG/Ustaad-AI`
+
+> This file preserves the original pre-integration audit and branch history. Its B0 status, open-item list and implementation order below are historical, not current. The billing backend is now integrated; confirmed customer data and totals come from the backend, and the frontend generates a print-to-save PDF only for complete confirmations. See the root and backend READMEs for current product scope.
 Current integration branch: `main`
 
 ## Integration status
@@ -37,9 +39,9 @@ The FastAPI B0 foundation was subsequently merged in PR #11. No squash or rebase
 - The real extraction path calls `POST /api/bill`.
 - Extracted part/labour rows are editable; rows can be added and removed.
 - Missing prices remain null and require explicit confirmation. Incomplete rows are not silently assigned guessed quantity, unit or type values.
-- Browser estimates are explicitly provisional. The production total and WhatsApp text must come from `POST /api/bill/confirm`.
+- Browser estimates are explicitly provisional. The production total and normalized customer data come from `POST /api/bill/confirm`; the PDF uses only that confirmed response.
 - A separate, explicitly labelled demo path simulates extraction and confirmation for frontend testing. Its arithmetic is not the production source of truth.
-- WhatsApp sharing is enabled only when the confirmation response is complete and contains server-generated text.
+- PDF print-to-save is enabled only when the confirmation response is complete and every line has a confirmed unit price and line total.
 - Up to 10 recent bill drafts are saved in localStorage. Audio and image bytes are not stored there.
 
 ### Media validation
@@ -84,7 +86,7 @@ On the complete frontend integration branch:
 - Frontend CI for PR #10 completed successfully (run #18), including the expanded test suite.
 - Backend CI for PR #11 completed successfully on Python 3.11 and Python 3.14.
 
-## Backend status after B0
+## Historical backend status after B0 (superseded)
 
 The FastAPI foundation is merged in PR #11:
 
@@ -97,16 +99,16 @@ The FastAPI foundation is merged in PR #11:
 
 **Not implemented yet:** real media decoding/validation, Gemini extraction, verified KB grounding, deterministic safety policy, bill extraction, server-side Decimal confirmation and TTS.
 
-## Integration limits still open
+## Open items at the time of this audit (historical)
 
 - No real AI diagnosis or extraction has been tested.
 - No production KB has been activated. Source-pack KB and safety files are drafts; unverified entries must remain excluded. The Hindi strings in the draft safety file were observed to be garbled in the current local read, so they must not be used as-is.
 - Backend media validation and file-size enforcement are still pending.
-- Actual server-side Decimal arithmetic and WhatsApp message generation are pending.
+- Server-side Decimal arithmetic is implemented. The frontend creates a print-ready PDF from the authoritative confirmation response; no messaging integration is part of this flow.
 - Diagnosis TTS playback UI is not connected.
 - Browser microphone permission, capture, playback and JPEG decoding need manual testing on target Android/desktop browsers.
 - Visual QA at 360 px, 390 px, tablet and desktop has not been completed in a real browser session.
-- WhatsApp handoff has not been tested on a device with WhatsApp installed.
+- PDF output uses the browser print dialog; a manual Save as PDF check in the target desktop and mobile browsers is still required.
 - Render/Vercel services and deployments have not been created.
 
 ## Branch history and cleanup
@@ -118,7 +120,7 @@ The FastAPI foundation is merged in PR #11:
 - The local `feat/frontend-workspace` history branch is preserved.
 - PR #1 remains closed without merge; PR #2 and #3 are merged; PR #4 was closed without merge; PRs #5–#11 are merged.
 
-## Next implementation order
+## Original implementation order (historical)
 
 1. Backend B1: strict in-memory media validation and decoding.
 2. Diagnosis structured extraction, verified-only KB grounding and deterministic safety.

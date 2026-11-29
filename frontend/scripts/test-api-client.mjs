@@ -87,7 +87,7 @@ try {
 
   globalThis.fetch = async (url, init = {}) => {
     captured = { url: String(url), init };
-    return json({ items: [], subtotal: "0.00", total: "0.00", total_complete: true, whatsapp_text: "Bill" });
+    return json({ customer: "Ramesh", items: [], subtotal: "0.00", total: "0.00", total_complete: true });
   };
   await ustaadApi.confirmBill({ customer: "Ramesh", items: [], unsupported_mentions: [] });
   assert.equal(captured.url, "http://ustaad.test/api/bill/confirm");

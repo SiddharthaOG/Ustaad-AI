@@ -5,7 +5,7 @@
 Build the two golden paths before wiring the backend:
 
 - Diagnosis workspace: record audio, optionally attach a photo, show recording/upload state, render a grounded result, show safety warning before steps, and expose a clear unknown/unverified state.
-- Billing workspace: capture a spoken job description, render editable parts/labour rows, recalculate totals in the browser for immediate editing UX (backend remains authoritative at submission), clearly flag missing prices, and provide a WhatsApp handoff.
+- Billing workspace: capture a spoken job description, render editable parts/labour rows, recalculate totals in the browser for immediate editing UX (backend remains authoritative at submission), clearly flag missing prices, and provide a PDF customer copy after confirmation.
 
 ## UX principles
 
@@ -31,4 +31,4 @@ Keep all network calls in a small API client module. Use typed request/response 
 - Bill capture panel
 - Editable bill line items
 - Missing-price confirmation state
-- Bill total + WhatsApp share action
+- Backend-confirmed bill total + PDF print-to-save action

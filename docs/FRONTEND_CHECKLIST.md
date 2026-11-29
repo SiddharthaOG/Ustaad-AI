@@ -34,23 +34,23 @@
 - [ ] Repeat microphone QA on Android and other supported browsers
 - [x] Validate uploaded WAV / MP3 / M4A files by extension, signature and 2 MB limit
 - [x] Add audio review playback, clear and retake controls
-- [ ] Enforce image (1.5 MB) client-side limit
-- [ ] Add image preview and remove action
+- [x] Enforce image (1.5 MB) client-side limit
+- [x] Add image preview and remove action
 - [x] Add editable live transcript preview with explicit browser-speech opt-in (Hindi / Indian English)
 - [x] Add automated audio codec / file validation tests
 - [ ] Add browser/device transcription accuracy tests using supplied Hindi/Hinglish clips
 - [ ] Add keyboard and screen-reader labels to all controls
-- [ ] Confirm all user-visible demo states are marked as sample/mock
+- [x] Confirm all user-visible demo states are marked as sample/mock
 
 ## F3 — API integration preparation
 
-- [ ] Freeze shared API contract with Person B
-- [ ] Add typed request/response models from the approved contract
-- [ ] Add central API client and environment-based backend URL
-- [ ] Replace sample diagnosis with loading / success / unknown / error states
-- [ ] Replace sample bill extraction with editable backend response
-- [ ] Add deterministic client-side form validation (backend remains authoritative)
-- [ ] Add WhatsApp handoff using backend-generated bill text only
+- [x] Freeze shared API contract with Person B
+- [x] Add typed request/response models from the approved contract
+- [x] Add central API client and environment-based backend URL
+- [x] Replace sample diagnosis with loading / success / unknown / error states
+- [x] Replace sample bill extraction with editable backend response
+- [x] Add deterministic client-side form validation (backend remains authoritative)
+- [x] Add PDF customer copy using browser print-to-save, gated by backend confirmation
 
 ## F4 — Release readiness
 
@@ -58,4 +58,4 @@
 - [ ] Verify production build and lint in CI
 - [ ] Add PWA/offline shell only after golden paths are stable
 - [ ] Deploy frontend to Vercel after repository is connected
-- [ ] Run full integration regression with Person B
+- [x] Run automated backend/frontend integration regression; real-audio accuracy remains a manual check
