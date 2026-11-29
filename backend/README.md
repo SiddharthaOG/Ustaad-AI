@@ -16,7 +16,7 @@ The service provides the shared media-validation, diagnosis, speech-synthesis an
 | Safety handling | Ready with conservative defaults | Deterministic warnings; draft translations are opt-in and disabled by default |
 | Speech synthesis | Implemented; provider validation ongoing | Dedicated Gemini TTS model; returns WAV |
 | Billing extraction | Implemented | Shared validated WAV and Gemini transcription/structured extraction; always returns an editable draft with no total or receipt |
-| Bill confirmation | Implemented | Python `Decimal` arithmetic; unresolved mentions or missing prices withhold aggregate totals and WhatsApp text |
+| Bill confirmation | Implemented | Python `Decimal` arithmetic; unresolved mentions or missing prices withhold aggregate totals and PDF eligibility |
 
 ## Architecture and trust boundaries
 
@@ -36,8 +36,10 @@ All endpoints are served by the FastAPI application.
 | `GET` | `/health` | — | Service status and version |
 | `POST` | `/api/diagnose` | Multipart: `audio` (required WAV), `image` (optional JPEG), `lang` (optional: `hi`, `hinglish`, `en`) | Extracts transcript/code, validates and grounds diagnosis |
 | `POST` | `/api/tts` | JSON: `{ "text": "...", "lang": "hinglish" }` | Generates a WAV speech response using the configured Gemini TTS model |
-| `POST` | `/api/bill` | Multipart: `audio`, `lang`, optional `customer_name` | Validates WAV, transcribes and extracts candidate items; never returns a final total or receipt |
-| `POST` | `/api/bill/confirm` | JSON bill draft and `unsupported_mentions` | Revalidates the draft, recalculates with `Decimal`, and creates a receipt only after every price and unresolved mention is cleared |
+| `POST` | `/api/bill` | Multipart: `audio`, `lang`, optional `customer_name` | Single-request compatibility path for audio-to-draft extraction |
+| `POST` | `/api/bill/transcribe` | Multipart: `audio`, `lang` | Validates WAV and returns an editable transcript only |
+| `POST` | `/api/bill/extract` | JSON: `transcript`, optional `customer_name` | Extracts candidate items from the reviewed transcript; does not confirm totals |
+| `POST` | `/api/bill/confirm` | JSON bill draft and `unsupported_mentions` | Revalidates the draft and recalculates authoritative totals with `Decimal` only after every price and unresolved mention is cleared |
 
 Interactive API documentation is available at `/docs` when the service is running.
 
@@ -138,7 +140,7 @@ For a deployed frontend/backend pair:
 
 - Set the Vercel `NEXT_PUBLIC_API_BASE_URL` environment variable to the backend's public Render service origin (scheme and host only; do not append `/api`). This is a public build-time variable, so redeploy the frontend after changing it.
 - Set the Render `CORS_ORIGINS` environment variable to the exact Vercel site origin(s), including `https://` and excluding paths. Include preview origins only when they are intentionally supported.
-- Verify `GET /health` from the deployed frontend origin, then exercise `/api/diagnose`, `/api/bill`, `/api/bill/confirm` and `/api/tts`. Do not use wildcard CORS origins.
+- Verify `GET /health` from the deployed frontend origin, then exercise `/api/diagnose`, `/api/bill/transcribe`, `/api/bill/extract`, `/api/bill/confirm` and `/api/tts`. Do not use wildcard CORS origins.
 
 The API client tests verify multipart field names, JSON confirmation payloads, error envelopes and the WAV response contract. The backend ASGI tests exercise the real routes with a fake Gemini provider, so they validate the request/response integration without sending customer audio to a live provider.
 
@@ -159,15 +161,17 @@ Ruff is not currently configured in this repository; CI does not claim a Ruff ch
 ## Billing workflow and trust boundaries
 
 1. `POST /api/bill` validates the same PCM16 mono 16 kHz WAV format used by diagnosis, then uses the shared process-scoped Gemini provider to transcribe and extract candidate bill lines.
-2. Extraction is always a draft. It returns `total: null`, `total_complete: false`, and `whatsapp_text: null`, even when every candidate line has a spoken price. The technician must review and confirm.
+2. Extraction is always a draft. It returns `total: null` and `total_complete: false`, even when every candidate line has a spoken price. The technician must review and confirm; extraction never creates a customer document.
 3. The model may propose item names, quantities, units, prices, and unsupported mentions. The backend revalidates every item against the frozen Pydantic schemas. The model never calculates totals or receipts.
 4. Python `Decimal` is authoritative for line totals and the aggregate total. Line amounts are rounded to paisa using `ROUND_HALF_UP`; each amount and the final bill are bounded at INR 1,000,000,000,000.
-5. Missing prices and unresolved mentions (including ambiguous items, possible duplicates, discounts, taxes/GST and extra charges) block the aggregate subtotal, total and WhatsApp receipt. The frontend must explicitly review and clear every mention; the backend enforces the rule independently.
+5. Missing prices and unresolved mentions (including ambiguous items, possible duplicates, discounts, taxes/GST and extra charges) block the aggregate subtotal, total and PDF eligibility. The frontend must explicitly review and clear every mention; the backend enforces the rule independently.
 6. Duplicate-looking extracted lines are preserved rather than silently collapsed, and a review note is added. The technician can decide whether the repeated lines are intentional.
 7. Confirmation recalculates all amounts from the submitted item draft. Client-supplied totals, line totals and confirmation flags are rejected by the strict request schema.
-8. A WhatsApp-ready text is generated only after explicit confirmation with all prices present and no unresolved mentions. The API prepares text only; it does not send a WhatsApp message, create an invoice, record payment, or persist a bill.
+8. The confirmation API returns normalized customer data, confirmed line totals and the authoritative subtotal/total only when every price is explicit and no unresolved mentions remain. The frontend renders this response into a print-ready customer-copy PDF; it does not create a GST tax invoice, record payment, or persist a bill.
 
 The billing service reuses `get_gemini_provider(request)`, `validate_audio_upload(upload)`, `provider.transcribe_audio(...)` and `provider.generate_structured(...)`. No second Gemini client, duplicate media validator, database, or persistent audio storage is introduced.
+
+The current frontend uses the staged transcription and extraction routes, then submits the reviewed draft to the confirmation route. The PDF is rendered locally from the complete backend-confirmed response; the backend does not generate, persist or send the PDF. There is no WhatsApp delivery integration.
 
 ## Explicit MVP limitations
 

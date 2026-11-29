@@ -110,7 +110,6 @@ class BillExtractionResponse(BaseModel):
     unsupported_mentions: list[str]
     total: str | None
     total_complete: bool
-    whatsapp_text: str | None
     provider: str
     latency_ms: int = Field(ge=0)
 
@@ -128,11 +127,11 @@ class ConfirmedBillItem(BillItem):
 
 
 class BillConfirmResponse(BaseModel):
+    customer: str | None
     items: list[ConfirmedBillItem]
     subtotal: str | None
     total: str | None
     total_complete: bool
-    whatsapp_text: str | None
 
 
 class TtsRequest(BaseModel):

@@ -85,7 +85,7 @@
 .billing-notice{border:1px solid #dce8dd;background:#f3f8f2;color:#45684d}
 .billing-action-row{display:flex;justify-content:space-between;gap:8px;margin-top:12px}
 .billing-action-row .primary-button{padding:11px 14px;font-size:9px}
-.billing-whatsapp-link{display:flex;justify-content:center;align-items:center;gap:8px;margin-top:11px;padding:11px;border-radius:7px;background:#e9f5ec;color:#287447;text-decoration:none;font-size:10px;font-weight:750}
+
 .billing-recent-row{display:flex;align-items:center;gap:8px;padding:10px 0;border-top:1px solid #edf0ec}
 .billing-recent-row>div{flex:1;min-width:0}
 .billing-recent-row strong,.billing-recent-row small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -285,3 +285,51 @@ button:disabled{cursor:not-allowed}
 .billing-progress-labels span{color:#8c978e;font-size:8px}.billing-progress-labels span.is-current{color:#2d6845;font-weight:800}
 .billing-progress p{margin:9px 0 0;text-align:center;color:#758278;font-size:9px;line-height:1.45}
 @media(max-width:560px){.billing-mode-notice{grid-template-columns:1fr}.billing-mode-notice span,.billing-mode-notice button{grid-column:1;grid-row:auto}.billing-mode-notice button{justify-self:start}.billing-progress-labels span{font-size:7px}}
+
+/* Confirmed service-bill PDF: browser-native print keeps Unicode names readable. */
+.billing-receipt-actions{display:flex;flex-direction:column;align-items:stretch;gap:6px;margin-top:12px}
+.billing-pdf-button{display:flex;justify-content:center;align-items:center;gap:10px;width:100%;padding:12px;border:0;border-radius:7px;background:#24533d;color:#fff;font-size:10px;font-weight:800}
+.billing-pdf-button span{font-size:15px;color:#f3c16e}
+.billing-receipt-actions small{color:#8d998f;font-size:8px;line-height:1.5;text-align:center}
+.billing-print-receipt{display:none}
+@media print{
+  @page{size:A4;margin:16mm}
+  html,body{min-height:0!important;background:#fff!important}
+  body *{visibility:hidden!important}
+  .billing-print-receipt,.billing-print-receipt *{visibility:visible!important}
+  .billing-print-receipt{display:block!important;position:absolute!important;top:0!important;left:0!important;width:100%!important;padding:0!important;color:#1d2922!important;background:#fff!important;font-family:Arial,Helvetica,sans-serif!important;font-size:10pt!important}
+  .billing-print-header{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;padding-bottom:18px;border-bottom:2px solid #244d38}
+  .billing-print-brand{font-size:24pt;font-weight:800;letter-spacing:-1.2px;color:#1e4935}
+  .billing-print-brand>span{color:#d69a43}
+  .billing-print-brand small,.billing-print-title small{display:block;margin-top:5px;font-size:8pt;font-weight:400;letter-spacing:0;color:#718076}
+  .billing-print-title{text-align:right}
+  .billing-print-title strong{font-size:13pt;letter-spacing:.7px}
+  .billing-print-demo{margin:16px 0;padding:10px;border:2px solid #a36c24;background:#fff4d9;color:#85571b;text-align:center;font-size:9pt;font-weight:800;letter-spacing:.7px}
+  .billing-print-meta{display:grid;grid-template-columns:1fr 1fr;gap:13px 22px;margin:22px 0}
+  .billing-print-meta>div{display:flex;flex-direction:column;gap:4px}
+  .billing-print-meta span{font-size:7pt;letter-spacing:.7px;text-transform:uppercase;color:#77857a}
+  .billing-print-meta strong{font-size:10pt;font-weight:700;color:#24382b;overflow-wrap:anywhere}
+  .billing-print-table{width:100%;border-collapse:collapse;margin-top:12px;font-size:8.5pt}
+  .billing-print-table th{padding:10px 7px;background:#edf3ed;color:#365440;text-align:left;font-size:7pt;letter-spacing:.5px;text-transform:uppercase}
+  .billing-print-table td{padding:10px 7px;border-bottom:1px solid #e4eae4;vertical-align:top}
+  .billing-print-table th:first-child,.billing-print-table td:first-child{width:28px}
+  .billing-print-table th:nth-child(4),.billing-print-table td:nth-child(4){white-space:nowrap}
+  .billing-print-total{display:flex;justify-content:flex-end;align-items:center;gap:28px;margin-top:20px;padding:15px 10px;border-top:2px solid #244d38;font-size:11pt;font-weight:700}
+  .billing-print-total strong{font-size:17pt;color:#1e4935}
+  .billing-print-notes{margin-top:18px;padding:12px 14px;background:#f6f8f5;color:#657268;font-size:8pt;line-height:1.6}
+  .billing-print-notes p{margin:0 0 4px}
+  .billing-print-notes p:last-child{margin-bottom:0}
+  .billing-print-receipt footer{margin-top:28px;padding-top:10px;border-top:1px solid #e3e9e3;color:#829087;font-size:7pt;text-align:center}
+  .billing-print-table tr{break-inside:avoid}
+}
+
+
+.billing-mention-row{display:grid;gap:9px;padding:10px 0;border-top:1px solid #efe6d6}
+.billing-mention-copy{display:grid;gap:4px;min-width:0}
+.billing-mention-copy>strong{font-size:10px;color:#6e5935;overflow-wrap:anywhere}
+.billing-mention-copy>span{font-size:9px;line-height:1.5;color:#88724e}
+.billing-mention-copy>.billing-mention-warning{color:#9b4f3f;font-weight:700}
+.billing-mention-actions{display:flex;flex-wrap:wrap;gap:7px}
+.billing-mention-actions button{border:1px solid #d8c9a9;border-radius:6px;background:#fff;color:#765b2e;padding:8px 10px;font-size:9px;font-weight:750;text-align:left;white-space:normal}
+.billing-mention-actions .billing-mention-add{background:#fff;border-color:#d8e3d8;color:#3d704f}
+@media(max-width:560px){.billing-mention-actions{flex-direction:column}.billing-mention-actions button{width:100%}}

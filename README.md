@@ -14,7 +14,7 @@ Speak the problem. Understand the machine. Make the next decision with confidenc
 [![Vercel](https://img.shields.io/badge/Frontend-Vercel-000000?style=flat-square&logo=vercel)](https://vercel.com/)
 [![Render](https://img.shields.io/badge/Backend-Render-46E3B7?style=flat-square&logo=render)](https://render.com/)
 
-[**Open Ustaad AI**](https://ustaad-ai-siddharthaog.vercel.app/) · [Source code](https://github.com/SiddharthaOG/Ustaad-AI) · [Project plan](./Ustaad_AI_Dual_Execution_Plan.md)
+[**Open Ustaad AI**](https://ustaad-ai-siddharthaog.vercel.app/) · [Source code](https://github.com/SiddharthaOG/Ustaad-AI) · [Historical build plan](./Ustaad_AI_Dual_Execution_Plan.md)
 
 </div>
 
@@ -54,7 +54,7 @@ The stories use sample customer details and clearly labelled demo fixtures. They
 
 ### Billing handoff
 
-The roleplay can carry the customer's context into the billing experience. Sample line items are illustrative and are clearly identified as demo data. **The billing backend integration is a separate workstream; the sample workflow must not be mistaken for a live invoice, payment, or message sent to a customer.**
+The roleplay carries customer and job context into the billing workflow. Live jobs use backend transcription, editable line-item extraction, explicit mention review and authoritative Decimal confirmation. A customer-copy PDF is available only after the backend confirms every line. Guided stories use fictional, clearly labelled sample items; those items still pass through backend confirmation and their PDFs are marked **DEMO ONLY**. The PDF is not a GST invoice or proof of payment, and Ustaad does not send a WhatsApp message.
 
 ---
 
@@ -76,8 +76,8 @@ Ustaad is intended to assist a technician, not replace their judgement.
 
 | Layer | Technology | Responsibility |
 |---|---|---|
-| Frontend | Next.js App Router, React, TypeScript | Recording, media review, diagnosis UI, guided stories and billing experience |
-| Backend | Python, FastAPI, Pydantic | Media validation, diagnosis orchestration, response validation and safety handling |
+| Frontend | Next.js App Router, React, TypeScript | Recording, media review, diagnosis UI, guided stories, billing review and customer-copy PDF |
+| Backend | Python, FastAPI, Pydantic | Media validation, diagnosis orchestration, deterministic safety, bill extraction and Decimal confirmation |
 | AI services | Google Gemini | Speech/content interpretation and text-to-speech generation |
 | Knowledge | Verified, manufacturer-scoped entries | Grounding fault-code meanings and source references |
 | Hosting | Vercel + Render | Frontend and API deployment |
@@ -110,6 +110,11 @@ Structured diagnosis + source + safety guidance
     |
     v
 Frontend review and optional spoken summary
+
+Billing path:
+Frontend WAV capture -> backend transcription -> editable transcript
+  -> structured candidate extraction -> technician line/mention review
+  -> backend Decimal confirmation -> customer-copy PDF (print-to-save)
 ```
 
 The model interprets the input; it is not the authority for fault-code facts, citations, safety policy or bill arithmetic. The backend and application logic enforce those boundaries.
@@ -202,7 +207,7 @@ python -m pytest -q backend\tests
 - Diagnosis grounding is limited to entries that pass the backend's verification rules. Unsupported equipment or codes must remain ungrounded.
 - Hindi/Hinglish speech quality can vary by model and input; generated audio should be reviewed before relying on it.
 - The three workshop narratives contain fictional customers and scenario data for demonstration.
-- Billing fixtures are illustrative until the separate billing backend integration is complete. Do not treat them as authoritative prices, invoices, payments or sent WhatsApp messages.
+- The live billing backend is integrated. Prepared workshop roleplays use clearly labelled illustrative items but send them through real backend confirmation; their PDFs are marked DEMO ONLY and are not invoices or payment records.
 - The product is a prototype and does not replace qualified technical judgement, manufacturer documentation or applicable safety procedures.
 
 ## Project documentation

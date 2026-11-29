@@ -16,7 +16,7 @@ const steps = [
   { n: "01", title: "Tell Ustaad", copy: "Say what the machine is doing. No forms, no technical wording needed.", cue: "“The AC is running, but the room isn't cooling.”", icon: "◖" },
   { n: "02", title: "Show what you see", copy: "Add a photo of the display, component or wiring when it helps.", cue: "A photo gives Ustaad more context.", icon: "▧" },
   { n: "03", title: "Work through it", copy: "Hear clear checks in Hindi or Hinglish, with safety guidance first.", cue: "Safety warning → checks → your decision.", icon: "≋" },
-  { n: "04", title: "Make the bill", copy: "Speak parts and labour. Check every item, then share the bill.", cue: "You review it before it goes anywhere.", icon: "₹" },
+  { n: "04", title: "Make the bill", copy: "Speak parts and labour. Check every item, then save a customer-copy PDF.", cue: "A PDF is ready after you confirm the total.", icon: "₹" },
 ];
 
 function Mark() {
@@ -163,8 +163,8 @@ export default function Home() {
           <div className="roleplay-invite-copy">
             <div className="section-kicker"><span>03</span> YOUR TURN AT THE WORKSHOP <i /></div>
             <h2>Want to see it<br /><em>in action?</em></h2>
-            <p>Choose one of three workshop stories. Step into each person's shoes, record the problem, review a grounded diagnosis, and follow the customer handoff through a clearly labelled sample bill.</p>
-            <div className="roleplay-invite-points"><span>01 · Meet the customer</span><span>02 · Diagnose safely</span><span>03 · Review the bill</span></div>
+            <p>Choose one of three workshop stories. Step into each person's shoes, record the problem, review a grounded diagnosis, and follow the customer handoff through a clearly labelled sample bill and PDF.</p>
+            <div className="roleplay-invite-points"><span>01 · Meet the customer</span><span>02 · Diagnose safely</span><span>03 · Save a sample PDF</span></div>
             <Link className="button button-amber" href="/workspace?roleplay=workshop">Start the prepared roleplay <span>→</span></Link>
             <small>Guided demo · Sample customer and billing data clearly marked</small>
           </div>
@@ -183,9 +183,9 @@ export default function Home() {
         <div className="section-heading-row" data-reveal><h2>Help with the fix.<br /><em>Help with the bill.</em></h2><p>Ustaad keeps the focus on the two moments where a little support can make the working day easier.</p></div>
         <div className="flows-grid">
           <article className="flow-feature flow-diagnose" data-reveal><div className="flow-feature-top"><span>01 / FIND THE FAULT</span><span className="flow-feature-icon">⌁</span></div><h3>Let's figure it out.<br /><em>One check at a time.</em></h3><p>Describe the symptom, show the component and work through grounded checks with safety up front.</p><ul><li><span>✓</span> Talk it through, add a photo if useful</li><li><span>✓</span> Clear checks based on verified information</li><li><span>✓</span> Safety warning before repair steps</li></ul><div className="diagnose-mini"><div className="mini-top"><span>WHAT WE'VE FOUND</span><span className="mini-status">NEEDS YOUR CHECK</span></div><b>Possible capacitor issue</b><div className="mini-warning"><strong>!</strong> Isolate power before inspection.</div><div className="mini-step"><i>01</i> Check the capacitor rating</div><div className="mini-step"><i>02</i> Inspect for visible damage</div></div></article>
-          <article className="flow-feature flow-bill" data-reveal><div className="flow-feature-top"><span>02 / MAKE THE BILL</span><span className="flow-feature-icon">₹</span></div><h3>Get the work<br /><em>down on paper.</em></h3><p>Say what you used and what the work cost. Review the items before sharing with your customer.</p><ul><li><span>✓</span> Speak parts and labour</li><li><span>✓</span> Edit every line item</li><li><span>✓</span> Share when you're ready</li></ul><div className="bill-mini"><div className="mini-top"><span>YOUR WORK SUMMARY</span><span className="mini-status">DRAFT</span></div><div className="bill-mini-line"><span>Capacitor 35µF</span><b>₹450</b></div><div className="bill-mini-line"><span>Inspection & fitting</span><b>₹350</b></div><div className="bill-mini-total"><span>TOTAL DUE</span><b>₹800</b></div><div className="bill-mini-share">CHECK IT. THEN SHARE IT.</div></div></article>
+          <article className="flow-feature flow-bill" data-reveal><div className="flow-feature-top"><span>02 / MAKE THE BILL</span><span className="flow-feature-icon">₹</span></div><h3>Get the work<br /><em>down on paper.</em></h3><p>Say what you used and what the work cost. Review every item, then save a clean PDF customer copy.</p><ul><li><span>✓</span> Speak parts and labour</li><li><span>✓</span> Edit every line item</li><li><span>✓</span> Save a PDF customer copy after confirmation</li></ul><div className="bill-mini"><div className="mini-top"><span>YOUR WORK SUMMARY</span><span className="mini-status">DRAFT</span></div><div className="bill-mini-line"><span>Capacitor 35µF</span><b>₹450</b></div><div className="bill-mini-line"><span>Inspection & fitting</span><b>₹350</b></div><div className="bill-mini-total"><span>TOTAL DUE</span><b>₹800</b></div><div className="bill-mini-share">CHECK IT. SAVE AS PDF.</div></div></article>
         </div>
-        <p className="prototype-disclaimer">The prepared roleplay uses clearly labelled sample data. Live diagnosis and TTS use the connected service; billing demo confirmation is simulated until the billing backend is integrated.</p>
+        <p className="prototype-disclaimer">Live diagnosis, narration and billing confirmation use the connected services. The prepared roleplay uses clearly labelled sample billing data and a PDF marked DEMO ONLY; it does not create a real invoice or record a payment.</p>
       </div></section>
 
       <section className="trust-section section-pad" id="trust"><div className="section-container">

@@ -1,7 +1,7 @@
-"""Billing service unit tests: Decimal engine, receipts, normalization, settling.
+"""Billing service unit tests: Decimal engine, normalization and settling.
 
 The provider boundary is faked, so no key or network is needed; everything
-else (schemas, arithmetic, receipts, completeness rules) runs for real.
+else (schemas, arithmetic and completeness rules) runs for real.
 """
 
 import asyncio
@@ -22,7 +22,6 @@ from backend.app.services.billing import (
     _sum_line_totals,
     confirm_bill,
     extract_bill,
-    format_receipt,
 )
 
 
@@ -99,79 +98,6 @@ def test_quantize_money_rejects_overflow():
 def test_quantize_money_half_up_documented_rule():
     assert _quantize_money(Decimal("2.005")) == Decimal("2.01")
     assert _quantize_money(Decimal("2.004")) == Decimal("2.00")
-
-
-# ------------------------------------------------------------------ receipts
-class _Item:
-    def __init__(self, name, qty, unit, unit_price, line_total):
-        self.name = name
-        self.qty = qty
-        self.unit = unit
-        self.unit_price = unit_price
-        self.line_total = line_total
-
-
-def test_complete_receipt_matches_documented_format():
-    receipt = format_receipt(
-        "Ramesh Kumar",
-        [_Item("Capacitor", "1", "piece", "450.00", "450.00"),
-         _Item("Labour", "1", "job", "300.00", "300.00")],
-        "750.00",
-    )
-    assert receipt == (
-        "Ustaad AI · Service bill\n"
-        "Customer: Ramesh Kumar\n"
-        "\n"
-        "Items:\n"
-        "• Capacitor — 1 piece × ₹450.00 = ₹450.00\n"
-        "• Labour — 1 job × ₹300.00 = ₹300.00\n"
-        "\n"
-        "Total: ₹750.00\n"
-        "(No GST included)"
-    )
-
-
-def test_blank_customer_is_omitted():
-    receipt = format_receipt(
-        "   ",
-        [_Item("Wire", "2", "metre", "150.00", "300.00")],
-        "300.00",
-    )
-    assert "Customer" not in receipt
-    assert receipt.startswith("Ustaad AI · Service bill\n\nItems:")
-
-
-def test_newlines_and_control_chars_stay_on_one_line():
-    receipt = format_receipt(
-        "Ra\nmesh\x00",
-        [_Item("Cap\nacitor", "1", "piece", "10.00", "10.00")],
-        "10.00",
-    )
-    lines = receipt.split("\n")
-    assert lines[1] == "Customer: Ra mesh"
-    assert lines[4] == "• Cap acitor — 1 piece × ₹10.00 = ₹10.00"
-    assert sum(1 for line in lines if line.startswith("Total:")) == 1  # no injected lines
-
-
-def test_receipt_total_is_the_formatted_backend_total():
-    receipt = format_receipt(None, [_Item("Sensor", "1", "piece", "450.00", "450.00")], "450.00")
-    assert "Total: ₹450.00" in receipt
-
-
-def test_receipt_never_claims_payment():
-    receipt = format_receipt(
-        "Sharma", [_Item("Fan motor", "1", "piece", "1800.00", "1800.00")], "1800.00"
-    )
-    assert "paid" not in receipt.lower()
-    assert "GST included" in receipt  # the required no-GST note
-
-
-def test_unicode_names_survive_untouched():
-    receipt = format_receipt(
-        "रमेश कुमार", [_Item("केबल", "2", "metre", "150.00", "300.00")], "300.00"
-    )
-    assert "रमेश कुमार" in receipt
-    assert "केबल" in receipt
 
 
 # -------------------------------------------------------------- normalizing
@@ -284,7 +210,7 @@ def _draft_item(**overrides):
     return base
 
 
-def test_confirmation_recalculates_totals_and_generates_receipt():
+def test_confirmation_recalculates_authoritative_totals():
     body = _confirm(
         [
             _draft_item(qty="1.5", unit_price="10.01"),
@@ -296,17 +222,18 @@ def test_confirmation_recalculates_totals_and_generates_receipt():
     assert body.subtotal == "315.02"
     assert body.total == "315.02"
     assert body.total_complete is True
-    assert body.whatsapp_text.startswith("Ustaad AI · Service bill")
-    assert "Total: ₹315.02" in body.whatsapp_text
+    assert body.customer == "Ramesh Kumar"
+    assert not hasattr(body, "whatsapp_text")
 
 
-def test_unresolved_mentions_withhold_all_aggregate_totals_and_receipt():
+def test_unresolved_mentions_withhold_all_aggregate_totals():
     body = _confirm(
         [_draft_item()],
         unsupported_mentions=["A possible extra charge was mentioned."],
     )
     assert body.items[0].line_total == "250.00"
-    assert (body.subtotal, body.total, body.whatsapp_text) == (None, None, None)
+    assert (body.subtotal, body.total) == (None, None)
+    assert not hasattr(body, "whatsapp_text")
     assert body.total_complete is False
 
 
@@ -314,7 +241,8 @@ def test_incomplete_confirmation_withholds_all_totals():
     body = _confirm([_draft_item(unit_price=None)])
     assert body.items[0].needs_confirmation is True
     assert body.items[0].line_total is None
-    assert (body.subtotal, body.total, body.whatsapp_text) == (None, None, None)
+    assert (body.subtotal, body.total) == (None, None)
+    assert not hasattr(body, "whatsapp_text")
     assert body.total_complete is False
 
 
@@ -323,12 +251,12 @@ def test_zero_price_explicit_free_item_is_complete():
     assert body.items[0].needs_confirmation is False
     assert body.total == "0.00"
     assert body.total_complete is True
-    assert "Total: ₹0.00" in body.whatsapp_text
+    assert body.subtotal == "0.00"
 
 
 def test_blank_customer_is_normalized_to_none():
     body = _confirm([_draft_item()], customer="   ")
-    assert "Customer" not in body.whatsapp_text
+    assert body.customer is None
 
 
 def test_confirmation_overflow_raises_value_error():
@@ -347,7 +275,7 @@ def test_extract_bill_returns_reviewable_draft_without_totals_or_receipt():
     assert response.items[0].needs_confirmation is False
     assert response.total is None
     assert response.total_complete is False
-    assert response.whatsapp_text is None
+    assert not hasattr(response, "whatsapp_text")
     assert response.provider == "gemini"
     assert isinstance(response.latency_ms, int) and response.latency_ms >= 0
 
@@ -375,7 +303,8 @@ def test_unintelligible_recording_fails_safe_without_extraction_call():
     assert response.items == []
     assert response.customer == "Ramesh"
     assert response.unsupported_mentions == [UNCLEAR_AUDIO_MENTION]
-    assert (response.total, response.total_complete, response.whatsapp_text) == (None, False, None)
+    assert (response.total, response.total_complete) == (None, False)
+    assert not hasattr(response, "whatsapp_text")
     assert provider.generate_calls == []
 
 
@@ -389,4 +318,4 @@ def test_model_extraction_with_missing_price_yields_incomplete_draft():
     assert response.items[0].needs_confirmation is True
     assert response.total is None
     assert response.total_complete is False
-    assert response.whatsapp_text is None
+    assert not hasattr(response, "whatsapp_text")

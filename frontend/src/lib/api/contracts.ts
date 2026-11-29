@@ -80,7 +80,6 @@ export interface BillExtractionResponse {
   unsupported_mentions: string[];
   total: string | null;
   total_complete: boolean;
-  whatsapp_text: string | null;
   provider: string;
   latency_ms: number;
 }
@@ -96,11 +95,11 @@ export interface ConfirmedBillItem extends BillItem {
 }
 
 export interface BillConfirmResponse {
+  customer?: string | null;
   items: ConfirmedBillItem[];
   subtotal: string | null;
   total: string | null;
   total_complete: boolean;
-  whatsapp_text: string | null;
 }
 
 export interface TtsRequest {
