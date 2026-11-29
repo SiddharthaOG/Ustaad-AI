@@ -4,9 +4,11 @@ from types import SimpleNamespace
 
 import pytest
 import httpx
+from pydantic import ValidationError
 from google.genai import errors
 
 from backend.app.diagnosis_models import DiagnosisExtraction
+from backend.app.billing_models import BillExtraction
 from backend.app.media import ValidatedAudio, ValidatedImage
 from backend.app.providers.gemini import GeminiProvider, ProviderFailure
 
@@ -68,6 +70,43 @@ def test_provider_sends_inline_audio_and_structured_output_schema():
     assert models.kwargs["config"]["response_mime_type"] == "application/json"
     assert models.kwargs["config"]["response_json_schema"]["type"] == "object"
     assert len(models.kwargs["contents"]) == 3
+
+
+def test_billing_structured_schema_omits_gemini_array_bounds_but_keeps_validation():
+    payload = {
+        "customer": None,
+        "items": [{
+            "name": "capacitor 25 microfarad",
+            "qty": "1",
+            "unit": "piece",
+            "unit_price": "250",
+            "kind": "part",
+        }],
+        "unsupported_mentions": [],
+    }
+    models = FakeModels(json.dumps(payload))
+    provider = GeminiProvider("test-key", "gemini-test", timeout_seconds=1)
+    provider._client = FakeClient(models)
+
+    result = asyncio.run(provider.generate_structured(["prompt"], BillExtraction))
+    schema = models.kwargs["config"]["response_json_schema"]
+
+    def has_max_items(value):
+        if isinstance(value, dict):
+            return "maxItems" in value or any(has_max_items(child) for child in value.values())
+        if isinstance(value, list):
+            return any(has_max_items(child) for child in value)
+        return False
+
+    assert len(result.items) == 1
+    assert not has_max_items(schema)
+    # The original Pydantic contract still rejects responses over its limit.
+    with pytest.raises(ValidationError):
+        BillExtraction.model_validate({
+            "customer": None,
+            "items": [payload["items"][0]] * 51,
+            "unsupported_mentions": [],
+        })
 
 
 def test_provider_rejects_malformed_structured_output():

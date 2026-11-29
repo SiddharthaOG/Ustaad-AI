@@ -22,6 +22,29 @@ _MAX_ATTEMPT_SECONDS = 20.0
 logger = logging.getLogger("ustaad.gemini")
 
 
+def _gemini_response_schema(response_model: type[BaseModel]) -> dict:
+    """Build a provider-compatible schema while keeping validation in Pydantic.
+
+    Gemini structured output can reject otherwise valid JSON schemas when
+    bounded arrays create too many serving states. Array limits remain on the
+    Pydantic models and are enforced when the response is parsed; they are
+    omitted only from the schema sent to Gemini.
+    """
+    schema = response_model.model_json_schema()
+
+    def remove_array_bounds(value) -> None:
+        if isinstance(value, dict):
+            value.pop("maxItems", None)
+            for child in value.values():
+                remove_array_bounds(child)
+        elif isinstance(value, list):
+            for child in value:
+                remove_array_bounds(child)
+
+    remove_array_bounds(schema)
+    return schema
+
+
 class ProviderFailure(Exception):
     def __init__(self, code: str, message: str, status_code: int) -> None:
         super().__init__(message)
@@ -160,7 +183,7 @@ class GeminiProvider:
         }
         if response_model is not None:
             config["response_mime_type"] = "application/json"
-            config["response_json_schema"] = response_model.model_json_schema()
+            config["response_json_schema"] = _gemini_response_schema(response_model)
 
         response = await self._generate_response(self.model, contents, config)
         text = response.text
