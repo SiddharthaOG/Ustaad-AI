@@ -83,6 +83,26 @@ class BillItem(BillItemDraft):
     needs_confirmation: bool = False
 
 
+class BillTranscriptionResponse(BaseModel):
+    transcript: str = Field(max_length=1200)
+    provider: str
+    latency_ms: int = Field(ge=0)
+
+
+class BillExtractionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    transcript: str = Field(min_length=1, max_length=1200)
+    customer_name: str | None = Field(default=None, max_length=80)
+
+    @field_validator("transcript")
+    @classmethod
+    def strip_transcript(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Transcript cannot be blank.")
+        return value
+
+
 class BillExtractionResponse(BaseModel):
     transcript: str
     customer: str | None

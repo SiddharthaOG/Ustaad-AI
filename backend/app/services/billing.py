@@ -310,19 +310,17 @@ def _elapsed_ms(started: float) -> int:
 
 
 # ----------------------------------------------------------------- use cases
-async def extract_bill(
+async def extract_bill_from_transcript(
     *,
-    audio: ValidatedAudio,
-    language: str,
+    transcript: str,
     customer_name: str | None,
     provider: BillingProvider,
+    started: float | None = None,
 ) -> BillExtractionResponse:
-    """Turn validated audio into an editable bill draft."""
-    started = time.perf_counter()
-    transcript = (await provider.transcribe_audio(audio, language)).strip()
-
+    """Turn an already-transcribed recording into an editable bill draft."""
+    started = started if started is not None else time.perf_counter()
+    transcript = transcript.strip()
     if not transcript:
-        # Safe failure for unintelligible audio: nothing extracted, no totals.
         return BillExtractionResponse(
             transcript="",
             customer=_normalize_customer(customer_name),
@@ -341,10 +339,6 @@ async def extract_bill(
         max_output_tokens=2048,
     )
     draft = _normalize_extraction(extraction, customer_name=customer_name)
-
-    # Extraction is never confirmation. Even a fully priced draft must be
-    # reviewed and explicitly confirmed by the technician before totals or a
-    # shareable receipt can be produced.
     return BillExtractionResponse(
         transcript=transcript,
         customer=draft.customer,
@@ -356,6 +350,31 @@ async def extract_bill(
         provider="gemini",
         latency_ms=_elapsed_ms(started),
     )
+
+
+async def extract_bill(
+    *,
+    audio: ValidatedAudio,
+    language: str,
+    customer_name: str | None,
+    provider: BillingProvider,
+) -> BillExtractionResponse:
+    """Backward-compatible combined transcription and extraction use case."""
+    started = time.perf_counter()
+    transcript = await provider.transcribe_audio(audio, language)
+    return await extract_bill_from_transcript(
+        transcript=transcript,
+        customer_name=customer_name,
+        provider=provider,
+        started=started,
+    )
+
+
+async def transcribe_bill_audio(
+    *, audio: ValidatedAudio, language: str, provider: BillingProvider
+) -> str:
+    """Transcribe bill audio as a distinct, observable workflow stage."""
+    return (await provider.transcribe_audio(audio, language)).strip()
 
 
 def confirm_bill(payload: BillConfirmRequest) -> BillConfirmResponse:

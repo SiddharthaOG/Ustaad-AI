@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from io import BytesIO
 import wave
 
@@ -18,6 +19,7 @@ ModelT = TypeVar("ModelT", bound=BaseModel)
 _RETRYABLE_STATUS_CODES = {429, 500, 502, 503, 504}
 _MAX_ATTEMPTS = 3
 _MAX_ATTEMPT_SECONDS = 20.0
+logger = logging.getLogger("ustaad.gemini")
 
 
 class ProviderFailure(Exception):
@@ -93,6 +95,10 @@ class GeminiProvider:
                 await asyncio.sleep(min(0.25 * (2 ** attempt), remaining))
             except errors.APIError as exc:
                 status = getattr(exc, "code", None) or getattr(exc, "status", None)
+                logger.warning(
+                    "Gemini request failed model=%s status=%s attempt=%s exception_type=%s",
+                    model, status, attempt + 1, type(exc).__name__,
+                )
                 if status in _RETRYABLE_STATUS_CODES and attempt + 1 < _MAX_ATTEMPTS:
                     remaining = deadline - loop.time()
                     delay = self._retry_after_seconds(exc, 0.25 * (2 ** attempt))
@@ -109,10 +115,20 @@ class GeminiProvider:
                         "The AI service configuration or model access is invalid.",
                         502,
                     ) from None
+                if status == 400:
+                    raise ProviderFailure(
+                        "MODEL_BAD_REQUEST",
+                        "The AI provider rejected this recording or extraction request. Try a clearer supported WAV recording.",
+                        502,
+                    ) from None
                 raise ProviderFailure(
                     "MODEL_ERROR", "The AI service is temporarily unavailable. Please try again.", 503
                 ) from None
-            except (httpx.TransportError, ConnectionError, OSError):
+            except (httpx.TransportError, ConnectionError, OSError) as exc:
+                logger.warning(
+                    "Gemini transport failed model=%s attempt=%s exception_type=%s",
+                    model, attempt + 1, type(exc).__name__,
+                )
                 remaining = deadline - loop.time()
                 if attempt + 1 < _MAX_ATTEMPTS and remaining > 0.25:
                     await asyncio.sleep(min(0.25 * (2 ** attempt), remaining))

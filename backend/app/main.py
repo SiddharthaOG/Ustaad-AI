@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import logging
+import time
 from contextlib import asynccontextmanager
 from functools import lru_cache
 from uuid import uuid4
@@ -18,6 +20,8 @@ from .providers.gemini import ProviderFailure
 from .safety import safety_strings_approved
 from .schemas import (
     ApiErrorResponse,
+    BillExtractionRequest,
+    BillTranscriptionResponse,
     BillConfirmRequest,
     BillConfirmResponse,
     BillExtractionResponse,
@@ -28,6 +32,7 @@ from .schemas import (
 )
 from .services.billing import confirm_bill as confirm_bill_service
 from .services.billing import extract_bill as extract_bill_service
+from .services.billing import extract_bill_from_transcript, transcribe_bill_audio
 from .services.diagnosis import diagnose as run_diagnosis
 
 
@@ -38,6 +43,8 @@ async def lifespan(application: FastAPI):
     if provider is not None:
         await provider.aclose()
 
+
+logger = logging.getLogger("ustaad.api")
 
 app = FastAPI(
     title="Ustaad AI API",
@@ -116,6 +123,13 @@ async def media_validation_error_handler(request: Request, exc: MediaValidationE
 
 @app.exception_handler(ProviderFailure)
 async def provider_failure_handler(request: Request, exc: ProviderFailure):
+    logger.warning(
+        "AI provider request failed request_id=%s path=%s code=%s status=%s",
+        getattr(request.state, "request_id", "unknown"),
+        request.url.path,
+        exc.code,
+        exc.status_code,
+    )
     return api_error(
         request,
         status_code=exc.status_code,
@@ -145,8 +159,14 @@ async def validation_error_handler(request: Request, exc: RequestValidationError
 
 
 @app.exception_handler(Exception)
-async def unexpected_error_handler(request: Request, _exc: Exception):
-    # Intentionally do not log exception bodies or request data.
+async def unexpected_error_handler(request: Request, exc: Exception):
+    # Log exception type and request metadata only; never log transcripts, audio, keys or provider payloads.
+    logger.error(
+        "Unhandled API error request_id=%s path=%s exception_type=%s",
+        getattr(request.state, "request_id", "unknown"),
+        request.url.path,
+        type(exc).__name__,
+    )
     return api_error(
         request,
         status_code=500,
@@ -193,6 +213,33 @@ async def extract_bill(
         audio=validated_audio,
         language=lang,
         customer_name=customer_name,
+        provider=provider,
+    )
+
+
+@app.post("/api/bill/transcribe", response_model=BillTranscriptionResponse, tags=["billing"])
+async def transcribe_bill(
+    request: Request,
+    audio: UploadFile = File(...),
+    lang: SupportedLanguage = Form(default="hinglish"),
+):
+    validated_audio = await validate_audio_upload(audio)
+    provider = get_gemini_provider(request)
+    started = time.perf_counter()
+    transcript = await transcribe_bill_audio(audio=validated_audio, language=lang, provider=provider)
+    return BillTranscriptionResponse(
+        transcript=transcript,
+        provider="gemini",
+        latency_ms=max(0, int((time.perf_counter() - started) * 1000)),
+    )
+
+
+@app.post("/api/bill/extract", response_model=BillExtractionResponse, tags=["billing"])
+async def extract_bill_from_text(request: Request, payload: BillExtractionRequest):
+    provider = get_gemini_provider(request)
+    return await extract_bill_from_transcript(
+        transcript=payload.transcript,
+        customer_name=payload.customer_name,
         provider=provider,
     )
 

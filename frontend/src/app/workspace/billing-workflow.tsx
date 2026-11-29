@@ -72,6 +72,7 @@ export function BillingWorkflow({ active, initialCustomer = "", initialJobDescri
   const [provider, setProvider] = useState("");
   const [latency, setLatency] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
+  const [extractionStage, setExtractionStage] = useState<"idle" | "uploading" | "transcribing" | "extracting" | "preparing">("idle");
   const extractSubmitting = useRef(false);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState("");
@@ -137,6 +138,7 @@ export function BillingWorkflow({ active, initialCustomer = "", initialJobDescri
   const startRecording = () => {
     clearUploaded();
     setItems([]); setUnsupportedMentions([]); setExtractionTranscript(""); setConfirmedBill(null); setNotice("");
+    setDemoMode(false);
     setJobDescription("");
     setError("");
     void recorder.start();
@@ -163,6 +165,7 @@ export function BillingWorkflow({ active, initialCustomer = "", initialJobDescri
     setJobDescription("");
     recorder.clear();
     setItems([]); setUnsupportedMentions([]); setExtractionTranscript(""); setConfirmedBill(null); setNotice("");
+    setDemoMode(false);
     const result = await validateDiagnosisWav(file);
     if (!result.valid) {
       setFileError(result.message);
@@ -215,21 +218,55 @@ export function BillingWorkflow({ active, initialCustomer = "", initialJobDescri
         setError(validation.message);
         return;
       }
-      const response = await ustaadApi.extractBill({
+      setExtractionStage("uploading");
+      const requestOptions = { timeoutMs: 90_000 };
+      const transcription = await ustaadApi.transcribeBill({
         audio: validation.file,
-        lang: language === "hi" ? "hi" : "en",
+        lang: language === "hi" ? "hinglish" : "en",
+      }, { ...requestOptions, onUploadProgress: (loaded, total) => {
+        if (total > 0 && loaded >= total) setExtractionStage("transcribing");
+      } });
+      if (!transcription.transcript.trim()) {
+        applyExtraction({
+          transcript: "",
+          customer: customer.trim() || null,
+          items: [],
+          unsupported_mentions: ["The recording was not clear enough to identify a bill. Please record it again, closer to the microphone."],
+          total: null, total_complete: false, whatsapp_text: null,
+          provider: transcription.provider, latency_ms: transcription.latency_ms,
+        }, false);
+        return;
+      }
+      setExtractionTranscript(transcription.transcript);
+      setExtractionStage("extracting");
+      const response = await ustaadApi.extractBillFromTranscript({
+        transcript: transcription.transcript,
         customer_name: customer.trim() || undefined,
-      }, { timeoutMs: 90_000 });
-      applyExtraction(response, false);
+      }, requestOptions);
+      setExtractionStage("preparing");
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      applyExtraction({ ...response, latency_ms: transcription.latency_ms + response.latency_ms }, false);
     } catch (reason) {
-      setError(reason instanceof UstaadApiError ? reason.message : reason instanceof Error ? reason.message : "Bill extraction failed. Please try again.");
+      if (reason instanceof UstaadApiError) {
+        const nextStep = reason.code === "RATE_LIMITED" ? "Wait briefly, then retry."
+          : reason.code === "MODEL_CONFIGURATION" ? "The AI provider configuration needs attention."
+          : reason.status === 0 ? "Check the backend connection and try again."
+          : "Retry once; if it persists, share the reference with the team.";
+        setError(reason.message + " " + nextStep + (reason.requestId ? " Reference: " + reason.requestId : ""));
+      } else {
+        setError(reason instanceof Error ? reason.message : "Bill extraction failed. Please try again.");
+      }
     } finally {
       extractSubmitting.current = false;
       setLoading(false);
+      setExtractionStage("idle");
     }
   };
 
   const runDemoExtraction = () => {
+    liveText.stop();
+    recorder.clear();
+    clearUploaded();
     const sample = startRoleplay ? (roleplayVariant === "amit" ? demoAmitBillExtraction : roleplayVariant === "imran" ? demoImranBillExtraction : demoWorkshopBillExtraction) : demoBillExtraction;
     applyExtraction(sample, true);
     setJobDescription(sample.transcript);
@@ -269,6 +306,10 @@ export function BillingWorkflow({ active, initialCustomer = "", initialJobDescri
     }
     if (unsupportedMentions.length > 0) {
       setError("Review every unresolved mention. Add any missing charge as a line item, then mark the mention resolved before confirming.");
+      return;
+    }
+    if (missingPrices > 0) {
+      setError("Enter and verify a unit price for every line before confirming the bill.");
       return;
     }
     const invalid = items.find((item) => !item.name.trim() || !item.unit.trim() || !/^\d+(?:\.\d{1,3})?$/.test(item.qty) || Number(item.qty) <= 0 ||
@@ -354,7 +395,7 @@ export function BillingWorkflow({ active, initialCustomer = "", initialJobDescri
 
   return (
     <div className="billing-layout billing-workflow">
-      {billingGuideStep >= 0 && <aside className="workshop-coach billing-workshop-coach" role="status" aria-live="polite"><div className="workshop-coach-top"><span>THE CUSTOMER JOURNEY / BILLING</span><span>{billingGuideStep+1}/3</span></div><div className="workshop-coach-progress"><i style={{width:((billingGuideStep+1)/3*100)+'%'}} /></div><h3>{({0:"Let's prepare the customer handoff.",1:"Review the parts and labour.",2:"A clear handoff for the customer."})[billingGuideStep]}</h3><p>{({0:"The selected customer's job context has carried into billing. Click Load demo extraction to populate clearly labelled sample items and labour. This is a demonstration fixture, not a live billing API response.",1:"Check each line item, quantity and price. Review every flagged mention too; add any missing charge or remove an accidental duplicate before marking it resolved. Confirm only when the bill is complete.",2:"The sample bill is confirmed. You can inspect the WhatsApp preview, but no message has been sent and no real payment, invoice or repair record was created. This is a simulated customer handoff."})[billingGuideStep]}</p>{billingGuideStep===2 && <button type="button" className="workshop-primary workshop-coach-action" onClick={()=>setBillingGuideStep(-1)}>Finish the workshop demo <span>-&gt;</span></button>}<button type="button" className="workshop-coach-skip" onClick={()=>setBillingGuideStep(-1)}>Close guide</button></aside>}
+      {billingGuideStep >= 0 && <aside className="workshop-coach billing-workshop-coach" role="status" aria-live="polite"><div className="workshop-coach-top"><span>THE CUSTOMER JOURNEY / BILLING</span><span>{billingGuideStep+1}/3</span></div><div className="workshop-coach-progress"><i style={{width:((billingGuideStep+1)/3*100)+'%'}} /></div><h3>{({0:"Let's prepare the customer handoff.",1:"Review the parts and labour.",2:"A clear handoff for the customer."})[billingGuideStep]}</h3><p>{({0:"The selected customer's job context has carried into billing. Click Load sample demo bill to populate clearly labelled illustrative items and labour. This is a demonstration fixture, not a live billing API response.",1:"Check each line item, quantity and price. Review every flagged mention too; add any missing charge or remove an accidental duplicate before marking it resolved. Confirm only when the bill is complete.",2:"The sample bill is confirmed. You can inspect the WhatsApp preview, but no message has been sent and no real payment, invoice or repair record was created. This is a simulated customer handoff."})[billingGuideStep]}</p>{billingGuideStep===2 && <button type="button" className="workshop-primary workshop-coach-action" onClick={()=>setBillingGuideStep(-1)}>Finish the workshop demo <span>-&gt;</span></button>}<button type="button" className="workshop-coach-skip" onClick={()=>setBillingGuideStep(-1)}>Close guide</button></aside>}
 
       <section className="panel bill-capture">
         <div className="panel-heading"><div><span className="step-label">STEP 01 · DESCRIBE THE JOB</span><h2>What work did you do?</h2></div><span className="voice-badge"><span className="pulse" /> VOICE FIRST</span></div>
@@ -379,17 +420,23 @@ export function BillingWorkflow({ active, initialCustomer = "", initialJobDescri
         <div className="billing-upload-row">
           <input ref={fileInput} type="file" accept=".wav,audio/wav" hidden disabled={loading || confirming} onChange={(event) => void handleUpload(event.target.files?.[0])} />
           <button type="button" className="upload-audio" disabled={loading || confirming} onClick={() => fileInput.current?.click()}><span><strong>Upload WAV audio</strong><small>PCM16 · 16 kHz mono · Max 2 MB · 15 sec</small></span><b>Browse</b></button>
-          <button type="button" className={`billing-demo-button ${billingGuideStep === 0 ? "tour-target" : ""}`} onClick={runDemoExtraction} disabled={loading || confirming}>Load demo extraction</button>
+          <button type="button" className={`billing-demo-button ${billingGuideStep === 0 ? "tour-target" : ""}`} onClick={runDemoExtraction} disabled={loading || confirming}>Load sample demo bill</button>
         </div>
-        <button type="button" className="primary-button full-button" onClick={() => void extractBill()} disabled={loading || confirming || recording}>{loading ? "Extracting items…" : "Extract items from voice note"} <span>→</span></button>
+        <button type="button" className="primary-button full-button" onClick={() => void extractBill()} disabled={loading || confirming || recording}>{loading ? "Processing recording…" : "Extract items from voice note"} <span>→</span></button>
+        {loading && <div className="billing-progress" role="status" aria-live="polite">
+          <div className="billing-progress-track">{(["uploading", "transcribing", "extracting", "preparing"] as const).map((stage, index) => <span key={stage} className={(["uploading", "transcribing", "extracting", "preparing"].indexOf(extractionStage) >= index) ? "is-active" : ""}>{index + 1}</span>)}</div>
+          <div className="billing-progress-labels"><span className={extractionStage === "uploading" ? "is-current" : ""}>Uploading</span><span className={extractionStage === "transcribing" ? "is-current" : ""}>Transcribing</span><span className={extractionStage === "extracting" ? "is-current" : ""}>Extracting</span><span className={extractionStage === "preparing" ? "is-current" : ""}>Preparing draft</span></div>
+          <p>{({uploading:"Sending the validated WAV recording to the backend.",transcribing:"Gemini is transcribing the spoken job description.",extracting:"Gemini is identifying parts, quantities, prices and labour.",preparing:"Validating extracted lines and preparing your editable draft.",idle:""})[extractionStage]}</p>
+        </div>}
         <p className="billing-privacy">Typed notes are for review. The extraction endpoint analyses the audio recording. Audio is not stored by this frontend.</p>
         {extractionTranscript && <div className="billing-extraction-transcript"><strong>Extraction transcript</strong><p>{extractionTranscript}</p>{provider && <small>{provider}{latency !== null ? ` · ${Math.round(latency)} ms` : ""}</small>}</div>}
       </section>
 
       <section className="panel bill-editor" aria-busy={loading || confirming}>
-        <div className="bill-title-row"><div><span className="step-label">STEP 02 · REVIEW & CONFIRM</span><h2>Itemised bill</h2></div><span className="draft-tag">{confirmedBill?.total_complete ? (demoMode ? "DEMO CONFIRMED" : "CONFIRMED") : "DRAFT"}</span></div>
+        <div className="bill-title-row"><div><span className="step-label">STEP 02 · REVIEW & CONFIRM</span><h2>Itemised bill</h2></div><span className={"draft-tag " + (demoMode ? "billing-demo-tag" : "billing-live-tag")}>{demoMode ? "SAMPLE DATA · DEMO" : confirmedBill?.total_complete ? "BACKEND CONFIRMED" : "LIVE DRAFT"}</span></div>
+        {demoMode && <div className="billing-mode-notice"><strong>Demonstration only</strong><span>These illustrative line items and prices are sample data. Confirmation is simulated and will not create a production bill.</span><button type="button" onClick={() => { setDemoMode(false); setItems([]); setUnsupportedMentions([]); setConfirmedBill(null); setExtractionTranscript(""); setNotice("Demo cleared. Record or upload a real job recording to create a production draft."); setError(""); }}>Exit demo</button></div>}
         {items.length === 0 ? (
-          <div className="billing-empty"><strong>No items yet</strong><p>Record a job description or load the demo extraction to populate the bill.</p></div>
+          <div className="billing-empty"><strong>No items yet</strong><p>Record or upload a real job voice note and extract it to create a production bill draft. Demo sample data is available separately.</p></div>
         ) : (
           <>
             <div className="billing-item-list">
@@ -410,6 +457,7 @@ export function BillingWorkflow({ active, initialCustomer = "", initialJobDescri
             <button type="button" className="add-item" onClick={addItem} disabled={loading || confirming}>＋ Add line item</button>
           </>
         )}
+        {(missingPrices > 0 || unsupportedMentions.length > 0) && <div className="billing-confirm-guidance" role="status"><strong>Confirmation is blocked until the bill is complete.</strong>{missingPrices > 0 && <span>{missingPrices} line item(s) still need a confirmed unit price.</span>}{unsupportedMentions.length > 0 && <span>{unsupportedMentions.length} unresolved mention(s) need review below.</span>}</div>}
         {unsupportedMentions.length > 0 && <div className="billing-unsupported"><strong>Unresolved mentions - review before confirming</strong><p>Check whether each mention changes the bill. Add any charge as a line item first; only then mark the mention resolved.</p><ul>{unsupportedMentions.map((mention, index) => <li key={`${mention}-${index}`}><span>{mention}</span><button type="button" disabled={loading || confirming} onClick={() => { setUnsupportedMentions((current) => current.filter((_, mentionIndex) => mentionIndex !== index)); setConfirmedBill(null); setNotice("Mention marked reviewed. Confirm only if it does not require another billable line."); }}>Mark reviewed &amp; resolved</button></li>)}</ul></div>}
         <div className="billing-totals" aria-live="polite">
           <div><span>Provisional estimate</span><strong>{estimateComplete ? `₹${money(estimate)}` : "Incomplete"}</strong></div>
@@ -420,7 +468,7 @@ export function BillingWorkflow({ active, initialCustomer = "", initialJobDescri
         {notice && <div className="billing-notice" role="status">{notice}</div>}
         <div className="billing-action-row">
           <button type="button" className="billing-secondary-button" onClick={saveDraft} disabled={items.length === 0 || loading || confirming}>Save draft</button>
-          <button type="button" className={`primary-button ${billingGuideStep === 1 ? "tour-target" : ""}`} onClick={() => void confirmBill()} disabled={items.length === 0 || unsupportedMentions.length > 0 || confirming || loading}>{confirming ? "Confirming…" : unsupportedMentions.length > 0 ? "Resolve mentions first" : "Confirm totals"} <span>→</span></button>
+          <button type="button" className={`primary-button ${billingGuideStep === 1 ? "tour-target" : ""}`} onClick={() => void confirmBill()} disabled={items.length === 0 || missingPrices > 0 || unsupportedMentions.length > 0 || confirming || loading}>{confirming ? "Confirming…" : unsupportedMentions.length > 0 ? "Resolve mentions first" : "Confirm totals"} <span>→</span></button>
         </div>
         {confirmedBill?.whatsapp_text && (
           <a className="billing-whatsapp-link" href={`https://wa.me/?text=${encodeURIComponent(confirmedBill.whatsapp_text)}`} target="_blank" rel="noopener noreferrer">{demoMode ? "Open demo WhatsApp preview" : "Open WhatsApp bill"} <span>↗</span></a>

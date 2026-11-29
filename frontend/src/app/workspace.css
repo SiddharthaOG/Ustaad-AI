@@ -264,3 +264,24 @@ button:disabled{cursor:not-allowed}
 .speech-playback>span{display:block;margin-bottom:7px;color:#58715d;font-size:9px}
 .speech-player{display:block;width:100%;height:38px}
 .speech-error{flex:1 0 100%;margin:4px 0 0;color:#984c40;font-size:9px;line-height:1.5}
+
+/* Billing production/demo separation and observable extraction stages */
+.billing-demo-button{border:1px dashed #c69a57;background:#fffaf1;color:#8a642e;border-radius:7px;padding:10px 12px;font-size:9px;font-weight:800;white-space:nowrap}
+.billing-demo-button:hover{background:#fff3df;border-color:#b9853e}
+.billing-mode-notice{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;margin:14px 0;padding:12px 14px;border:1px solid #ead6b5;border-radius:8px;background:#fffaf1}
+.billing-mode-notice strong{font-size:10px;color:#8b632d}
+.billing-mode-notice span{grid-column:1;color:#806f56;font-size:9px;line-height:1.5}
+.billing-mode-notice button{grid-column:2;grid-row:1/3;align-self:center;border:1px solid #dfc59c;border-radius:6px;background:#fff;color:#805c2d;padding:7px 9px;font-size:8px;font-weight:750}
+.billing-demo-tag{background:#fff2dc!important;color:#93621f!important}
+.billing-live-tag{background:#edf5ef!important;color:#3e7450!important}
+.billing-confirm-guidance{display:grid;gap:4px;margin:12px 0;padding:11px 13px;border-left:3px solid #d5a04c;background:#fffaf1;color:#785c32}
+.billing-confirm-guidance strong{font-size:9px}.billing-confirm-guidance span{font-size:9px;line-height:1.45}
+.billing-progress{margin-top:12px;padding:13px;border:1px solid #e5ebe4;border-radius:9px;background:#f9fbf8}
+.billing-progress-track{display:grid;grid-template-columns:repeat(4,1fr);gap:0;position:relative}
+.billing-progress-track:before{content:"";position:absolute;top:12px;left:12.5%;right:12.5%;height:2px;background:#e2e9e1}
+.billing-progress-track span{position:relative;z-index:1;display:grid;place-items:center;width:24px;height:24px;margin:auto;border:1px solid #dce5dc;border-radius:50%;background:#fff;color:#89958b;font-size:9px;font-weight:800}
+.billing-progress-track span.is-active{border-color:#36734e;background:#36734e;color:#fff}
+.billing-progress-labels{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-top:7px;text-align:center}
+.billing-progress-labels span{color:#8c978e;font-size:8px}.billing-progress-labels span.is-current{color:#2d6845;font-weight:800}
+.billing-progress p{margin:9px 0 0;text-align:center;color:#758278;font-size:9px;line-height:1.45}
+@media(max-width:560px){.billing-mode-notice{grid-template-columns:1fr}.billing-mode-notice span,.billing-mode-notice button{grid-column:1;grid-row:auto}.billing-mode-notice button{justify-self:start}.billing-progress-labels span{font-size:7px}}
