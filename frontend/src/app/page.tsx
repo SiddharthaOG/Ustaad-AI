@@ -2,15 +2,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-
-type RecognitionResult = { [index: number]: { transcript: string } };
-type RecognitionEvent = { results: RecognitionResult[] };
-type Recognition = {
-  lang: string; interimResults: boolean; onresult: ((event: RecognitionEvent) => void) | null;
-  onend: (() => void) | null; onerror: (() => void) | null; start: () => void; stop: () => void;
-};
 
 const steps = [
   { n: "01", title: "Tell Ustaad", copy: "Say what the machine is doing. No forms, no technical wording needed.", cue: "“The AC is running, but the room isn't cooling.”", icon: "◖" },
@@ -27,12 +20,7 @@ export default function Home() {
   const router = useRouter();
   const [guideOpen, setGuideOpen] = useState(false);
   const [guideStep, setGuideStep] = useState(0);
-  const [terminalOpen, setTerminalOpen] = useState(false);
-  const [listening, setListening] = useState(false);
-  const [command, setCommand] = useState("");
-  const [messages, setMessages] = useState([{ from: "ustaad", text: "Namaste! I'm here. Ask me to show you around, diagnose a fault, or make a bill." }]);
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
-  const recognition = useRef<Recognition | null>(null);
 
   useEffect(() => {
     const nodes = document.querySelectorAll<HTMLElement>("[data-reveal]");
@@ -44,48 +32,6 @@ export default function Home() {
     nodes.forEach(n => observer.observe(n));
     return () => observer.disconnect();
   }, []);
-
-  useEffect(() => () => recognition.current?.stop(), []);
-
-  const runCommand = (raw: string) => {
-    const value = raw.trim();
-    if (!value) return;
-    setMessages(m => [...m, { from: "you", text: value }]);
-    setCommand("");
-    const q = value.toLowerCase();
-    if (/(workflow|how.*work|show.*(me )?(how|workflow)|guide|walkthrough)/.test(q)) {
-      setMessages(m => [...m, { from: "ustaad", text: "Of course. I'll walk you through it, one step at a time." }]);
-      setGuideStep(0); setGuideOpen(true); return;
-    }
-    if (/(sign me up|sign up|register|create account|join)/.test(q)) {
-      setMessages(m => [...m, { from: "ustaad", text: "Let's get you started. Opening the sign-up page." }]);
-      router.push("/signup"); return;
-    }
-    if (/(bill|invoice|payment)/.test(q)) {
-      setMessages(m => [...m, { from: "ustaad", text: "Let's put the work into a bill. You can review every item before sharing." }]);
-      router.push("/workspace?mode=bill"); return;
-    }
-    if (/(diagnos|fault|repair|problem|not working)/.test(q)) {
-      setMessages(m => [...m, { from: "ustaad", text: "Let's look at the problem together. Tell me what the machine is doing." }]);
-      router.push("/workspace"); return;
-    }
-    setMessages(m => [...m, { from: "ustaad", text: "I can show the workflow, open diagnosis, or help make a bill. Try saying one of those." }]);
-  };
-
-  const startListening = () => {
-    const Speech = (window as unknown as { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition });
-    const Engine = Speech.SpeechRecognition || Speech.webkitSpeechRecognition;
-    if (!Engine) {
-      setMessages(m => [...m, { from: "ustaad", text: "Voice input isn't supported in this browser yet. You can type to me here." }]);
-      return;
-    }
-    const rec = new Engine();
-    recognition.current = rec; rec.lang = "hi-IN"; rec.interimResults = false;
-    rec.onresult = event => runCommand(event.results[0][0].transcript);
-    rec.onend = () => setListening(false);
-    rec.onerror = () => setListening(false);
-    setListening(true); rec.start();
-  };
 
   const movePhone = (event: React.PointerEvent<HTMLDivElement>) => {
     if (event.pointerType === "touch") return;
@@ -117,6 +63,8 @@ export default function Home() {
           </div>
           <div className="hero-visual" onPointerMove={movePhone} onPointerLeave={() => setTilt({ x: 0, y: 0 })}>
             <div className="visual-orbit orbit-one" /><div className="visual-orbit orbit-two" />
+            <div className="hero-float-card hero-float-diagnosis"><span className="float-card-kicker">LIVE WORKFLOW <i /></span><strong>Fault diagnosis</strong><small>Evidence before assumptions</small><div className="float-card-progress"><i /></div></div>
+            <div className="hero-float-card hero-float-bill"><span className="float-card-kicker">CUSTOMER COPY</span><strong>PDF receipt</strong><small>Review · Confirm · Save</small><span className="float-card-check">✓</span></div>
             <div className="visual-note note-top"><span className="note-icon">♫</span><span><b>JUST TALK</b><small>No typing needed</small></span></div>
             <div className="phone-frame" style={{ transform: `rotateX(${tilt.x}deg) rotateY(${tilt.y}deg) rotate(3deg)` }}>
               <div className="phone-island" /><div className="phone-screen">
@@ -206,15 +154,6 @@ export default function Home() {
         <div className="closing-signoff">Bolo. Dikhao. Samajho. Theek karo. <span>✳</span></div>
       </div></section>
       <footer className="site-footer"><div className="footer-main"><Mark /><p>A little more help for the people<br />who keep things running.</p><Link href="/workspace">Open workspace ↗</Link></div><div className="footer-bottom"><span>© 2026 Ustaad AI</span><span>MADE FOR THE WORKSHOP FLOOR</span><a href="#top">Back to top ↑</a></div></footer>
-
-      <button className={`voice-launcher ${terminalOpen ? "is-open" : ""}`} onClick={() => setTerminalOpen(v => !v)} aria-label={terminalOpen ? "Close Ustaad voice assistant" : "Talk to Ustaad"}><span className="launcher-wave"><i/><i/><i/><i/></span><span>{terminalOpen ? "Close" : "Talk to Ustaad"}</span><b>{terminalOpen ? "×" : "↗"}</b></button>
-      {terminalOpen && <aside className="voice-terminal" aria-label="Talk to Ustaad">
-        <div className="terminal-head"><div><span className="terminal-live"><i/> HERE WITH YOU</span><h3>Bol, kya karna hai?</h3><p>Ask me in your own words.</p></div><button onClick={() => setTerminalOpen(false)} aria-label="Close">×</button></div>
-        <div className="terminal-messages" aria-live="polite">{messages.map((m, i) => <div className={`terminal-message ${m.from}`} key={i}><span>{m.from === "you" ? "YOU" : "USTAAD"}</span><p>{m.text}</p></div>)}</div>
-        <div className="terminal-suggestions"><button onClick={() => runCommand("Show me the workflow")}>Show me the workflow</button><button onClick={() => runCommand("Create a bill")}>Create a bill</button></div>
-        <form className="terminal-input" onSubmit={e => { e.preventDefault(); runCommand(command); }}><input value={command} onChange={e => setCommand(e.target.value)} placeholder="Type what you need..." aria-label="Say or type a command" /><button type="button" className={listening ? "listening" : ""} onClick={startListening} aria-label="Speak to Ustaad"> {listening ? "●" : "♫"} </button><button type="submit" aria-label="Send message">↑</button></form>
-        <small className="terminal-footnote">Try “show me the workflow” or “sign me up”. Voice input depends on browser support.</small>
-      </aside>}
 
       {guideOpen && <div className="guide-backdrop" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) setGuideOpen(false); }}>
         <section className="guide-modal" role="dialog" aria-modal="true" aria-labelledby="guide-title">
