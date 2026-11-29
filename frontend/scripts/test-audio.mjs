@@ -12,7 +12,6 @@ try {
   const compile = spawnSync(process.execPath, [
     compiler,
     "src/lib/audio/wav.ts",
-    "src/lib/audio/audio-file.ts",
     "--target", "ES2022",
     "--module", "commonjs",
     "--lib", "ES2022,DOM",

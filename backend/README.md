@@ -36,8 +36,10 @@ All endpoints are served by the FastAPI application.
 | `GET` | `/health` | — | Service status and version |
 | `POST` | `/api/diagnose` | Multipart: `audio` (required WAV), `image` (optional JPEG), `lang` (optional: `hi`, `hinglish`, `en`) | Extracts transcript/code, validates and grounds diagnosis |
 | `POST` | `/api/tts` | JSON: `{ "text": "...", "lang": "hinglish" }` | Generates a WAV speech response using the configured Gemini TTS model |
-| `POST` | `/api/bill` | Multipart: `audio`, `lang`, optional `customer_name` | Validates WAV, transcribes and extracts candidate items; never returns a final total or receipt |
-| `POST` | `/api/bill/confirm` | JSON bill draft and `unsupported_mentions` | Revalidates the draft, recalculates with `Decimal`, and creates a receipt only after every price and unresolved mention is cleared |
+| `POST` | `/api/bill` | Multipart: `audio`, `lang`, optional `customer_name` | Single-request compatibility path for audio-to-draft extraction |
+| `POST` | `/api/bill/transcribe` | Multipart: `audio`, `lang` | Validates WAV and returns an editable transcript only |
+| `POST` | `/api/bill/extract` | JSON: `transcript`, optional `customer_name` | Extracts candidate items from the reviewed transcript; does not confirm totals |
+| `POST` | `/api/bill/confirm` | JSON bill draft and `unsupported_mentions` | Revalidates the draft and recalculates authoritative totals with `Decimal` only after every price and unresolved mention is cleared |
 
 Interactive API documentation is available at `/docs` when the service is running.
 
@@ -138,7 +140,7 @@ For a deployed frontend/backend pair:
 
 - Set the Vercel `NEXT_PUBLIC_API_BASE_URL` environment variable to the backend's public Render service origin (scheme and host only; do not append `/api`). This is a public build-time variable, so redeploy the frontend after changing it.
 - Set the Render `CORS_ORIGINS` environment variable to the exact Vercel site origin(s), including `https://` and excluding paths. Include preview origins only when they are intentionally supported.
-- Verify `GET /health` from the deployed frontend origin, then exercise `/api/diagnose`, `/api/bill`, `/api/bill/confirm` and `/api/tts`. Do not use wildcard CORS origins.
+- Verify `GET /health` from the deployed frontend origin, then exercise `/api/diagnose`, `/api/bill/transcribe`, `/api/bill/extract`, `/api/bill/confirm` and `/api/tts`. Do not use wildcard CORS origins.
 
 The API client tests verify multipart field names, JSON confirmation payloads, error envelopes and the WAV response contract. The backend ASGI tests exercise the real routes with a fake Gemini provider, so they validate the request/response integration without sending customer audio to a live provider.
 
@@ -169,7 +171,7 @@ Ruff is not currently configured in this repository; CI does not claim a Ruff ch
 
 The billing service reuses `get_gemini_provider(request)`, `validate_audio_upload(upload)`, `provider.transcribe_audio(...)` and `provider.generate_structured(...)`. No second Gemini client, duplicate media validator, database, or persistent audio storage is introduced.
 
-**Release order for the PDF contract:** deploy the frontend first, then the backend. The new frontend accepts the currently deployed response shape (where `customer` is absent and the legacy WhatsApp field may still be present), while the new backend returns normalized `customer` data and no WhatsApp receipt field. Deploying the backend first would break the old frontend, which still requires that legacy field.
+The current frontend uses the staged transcription and extraction routes, then submits the reviewed draft to the confirmation route. The PDF is rendered locally from the complete backend-confirmed response; the backend does not generate, persist or send the PDF. There is no WhatsApp delivery integration.
 
 ## Explicit MVP limitations
 

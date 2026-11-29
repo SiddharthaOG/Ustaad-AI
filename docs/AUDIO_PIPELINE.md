@@ -25,7 +25,6 @@ User gesture
 - src/lib/audio/wav.ts: resampling, PCM16 WAV encoding and capture limits.
 - src/lib/audio/use-audio-recorder.ts: permission handling, recorder lifecycle, timer, cleanup, output Blob and preview URL.
 - src/lib/media-validation.ts: shared strict validation for diagnosis and billing uploads. It checks PCM WAV structure and JPEG size/type/signatures before requests.
-- src/lib/audio/audio-file.ts: legacy signature-sniffing helper retained for isolated format tests; its MP3/M4A support is not exposed by the MVP diagnosis or billing upload controls.
 - src/lib/audio/use-live-transcript.ts: optional Web Speech API transcript preview for hi-IN or en-IN.
 - src/app/workspace/page.tsx: diagnosis presentation and user actions.
 - src/app/workspace/billing-workflow.tsx: billing capture, extraction, editing, confirmation and local draft workflow.
@@ -69,7 +68,7 @@ User gesture
 
 Run npm test from frontend. It currently runs:
 
-1. test:audio: resampling, PCM16 WAV encoding and legacy signature-helper checks.
+1. test:audio: resampling and PCM16 WAV encoding.
 2. test:media: strict WAV validation, 15-second boundary, RIFF chunk parsing, malformed/truncated audio, codec/channel/sample-rate/size checks and JPEG extension/MIME/signature/size checks.
 3. test:diagnosis: demo scenarios, incomplete response normalization, KB grounding fail-closed behaviour and four-step cap.
 4. test:billing: missing-price handling, demo-only total calculation, decimal quantity rounding, PDF eligibility and numeric overflow.
@@ -83,8 +82,9 @@ The central frontend API client uses the frozen contracts:
 
 - GET /health
 - POST /api/diagnose (multipart audio, optional image and language)
-- POST /api/bill (multipart audio and optional customer name)
-- POST /api/bill/confirm (JSON draft items and unsupported mentions)
-- POST /api/tts (JSON text and language; playback remains pending backend support)
+- POST /api/bill/transcribe (multipart audio and language; transcript-only stage)
+- POST /api/bill/extract (JSON transcript and optional customer name; candidate items only)
+- POST /api/bill/confirm (JSON draft items and unsupported mentions; Decimal total is authoritative)
+- POST /api/tts (JSON text and language; returns WAV for spoken diagnosis narration)
 
 The diagnosis and billing workflows are wired to these contracts. Production bill totals and customer data come from backend confirmation; the frontend exposes print-to-PDF only for a complete confirmed response. The prepared roleplay uses a clearly labelled sample extraction fixture, but its edited line items go through the real confirmation endpoint; its PDF remains marked DEMO ONLY.

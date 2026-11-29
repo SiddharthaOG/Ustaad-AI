@@ -1,13 +1,18 @@
-# Ustaad AI --- Dual Execution Plan
+# Ustaad AI ? Historical Dual Execution Plan
 
-**Shared execution contract for Person A, Person B, and their AI coding
+**Original shared execution contract for Person A, Person B, and their AI coding
 agents**\
 **Project:** Ustaad AI · Build for Bharat (Scaler × Wispr Flow)\
 **Plan version:** 1.0 · **Source pack reviewed:** `usTAAD AI.zip`\
-**Working rule:** This document is the single shared source of truth.
-Both people and both AI agents must read it before making changes.
+**Historical working rule:** This document was the shared source of truth during the initial build.
+During the initial build, both people and both AI agents used this plan before making changes.
 
 ------------------------------------------------------------------------
+
+
+> **ARCHIVED: original build plan, November 2026.** This document is retained for project history and early ownership/decision context; it is **not** the current source of truth. Several original decisions below have been superseded, most notably WhatsApp text sharing (replaced by a backend-confirmed, print-to-PDF customer copy), the mock-only frontend stage, and the initial backend implementation order. Do not treat old unchecked tasks or API examples in this plan as current work instructions.
+>
+> **Current implementation and release truth:** see the root `README.md`, `backend/README.md`, `frontend/README.md`, and `docs/FRONTEND_SCOPE.md`. The current billing flow is staged transcription ? reviewed transcript ? candidate extraction ? explicit line/mention review ? backend `Decimal` confirmation ? print-to-PDF. The PDF is not a GST invoice or proof of payment; there is no WhatsApp delivery integration.
 
 ## 0. Mission and definition of done
 

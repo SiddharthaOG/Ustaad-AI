@@ -9,6 +9,17 @@ const receiptSource = await readFile(new URL("../src/lib/api/billing-receipt.ts"
 const receiptOutput = ts.transpileModule(receiptSource, { compilerOptions: { module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022 } }).outputText;
 const { canCreateReceipt, createReceiptMeta } = await import(`data:text/javascript;base64,${Buffer.from(receiptOutput).toString("base64")}`);
 
+const reviewSource = await readFile(new URL("../src/lib/api/billing-review.ts", import.meta.url), "utf8");
+const reviewOutput = ts.transpileModule(reviewSource, { compilerOptions: { module: ts.ModuleKind.ES2022, target: ts.ScriptTarget.ES2022 } }).outputText;
+const { parseSpokenTotal, getMentionReviewState } = await import(`data:text/javascript;base64,${Buffer.from(reviewOutput).toString("base64")}`);
+assert.equal(parseSpokenTotal("total 500"), 500);
+assert.equal(parseSpokenTotal("grand total ?1,500.50"), 1500.5);
+assert.equal(parseSpokenTotal("total five hundred"), null);
+assert.equal(getMentionReviewState(500, 400, true, true), "mismatch");
+assert.equal(getMentionReviewState(500, 500, true, true), "match");
+assert.equal(getMentionReviewState(500, 400, false, true), "incomplete");
+assert.equal(getMentionReviewState(500, 0, true, false), "incomplete");
+
 const fixtures = [demoBillExtraction, demoWorkshopBillExtraction, demoAmitBillExtraction, demoImranBillExtraction];
 for (const fixture of fixtures) {
   assert.ok(fixture.items.length > 0);
@@ -59,6 +70,11 @@ assert.match(workflowSource, /result\.customer === undefined/); // accepts the c
 assert.doesNotMatch(workflowSource, /demoConfirmBill/);
 assert.match(workflowSource, /window\.print\(\)/);
 assert.match(workflowSource, /Save customer copy as PDF/);
+assert.match(workflowSource, /Add missing charge/);
+assert.match(workflowSource, /Use itemised total; ignore spoken total/);
+assert.match(workflowSource, /Totals match; mark reviewed/);
+assert.match(workflowSource, /Complete line items first/);
+assert.match(workflowSource, /Keep itemised bill unchanged; mark reviewed/);
 assert.match(workflowSource, /confirmedBill && canCreateReceipt\(confirmedBill\) && receiptMeta/);
 assert.match(workflowSource, /DEMO ONLY/);
 assert.doesNotMatch(workflowSource, /https:\/\/wa\.me|billing-whatsapp-link|Open WhatsApp bill/);
@@ -69,3 +85,5 @@ console.log("✔ only complete backend-shaped confirmations can produce a custom
 console.log("✔ PDF reference metadata is stable and included in the print layout");
 console.log("✔ the guided demo calls the real backend confirmation endpoint");
 console.log("✔ the billing UI uses print-to-PDF and no longer offers WhatsApp sharing");
+
+console.log("PASS spoken-total mismatch, match and incomplete states expose safe review actions");
