@@ -58,6 +58,7 @@ app.add_middleware(
     allow_origins=[
         *cors_origins(),
         "https://ustaad-lqldnkvam-siddharthaog.vercel.app",
+        "https://ustaad-ai-git-main-siddharthaog.vercel.app",
     ],
     allow_credentials=False,
     allow_methods=["GET", "POST", "OPTIONS"],
