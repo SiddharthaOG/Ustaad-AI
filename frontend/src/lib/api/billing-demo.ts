@@ -32,9 +32,13 @@ function formatRupees(cents: number): string {
 }
 
 /** Explicit demo-only stand-in for the backend confirmation response. */
-export function demoConfirmBill(customer: string | null, items: BillItem[]): BillConfirmResponse {
+export function demoConfirmBill(
+  customer: string | null,
+  items: BillItem[],
+  unsupportedMentions: string[] = [],
+): BillConfirmResponse {
   let subtotal = 0;
-  let totalComplete = items.length > 0;
+  let totalComplete = items.length > 0 && unsupportedMentions.length === 0;
   const confirmedItems = items.map((item) => {
     if (item.needs_confirmation || item.unit_price === null) {
       totalComplete = false;

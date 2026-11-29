@@ -17,7 +17,11 @@ assert.equal(incomplete.items[1].line_total, null);
 const completeItems = demoBillExtraction.items.map((item, index) => index === 1
   ? { ...item, unit_price: "25.00", needs_confirmation: false }
   : item);
-const complete = demoConfirmBill("Ramesh Kumar", completeItems);
+const blockedByMention = demoConfirmBill("Ramesh Kumar", completeItems, ["Discount not resolved"]);
+assert.equal(blockedByMention.total_complete, false);
+assert.equal(blockedByMention.total, null);
+assert.equal(blockedByMention.whatsapp_text, null);
+const complete = demoConfirmBill("Ramesh Kumar", completeItems, []);
 assert.equal(complete.total_complete, true);
 assert.equal(complete.subtotal, "850.00");
 assert.equal(complete.total, "850.00");
