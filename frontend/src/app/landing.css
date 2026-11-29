@@ -362,3 +362,25 @@ body{background:var(--deck-paper);color:var(--deck-ink)}
 .waveform i{transform-origin:center;animation:recordingWave .72s ease-in-out infinite alternate}
 .waveform i:nth-child(3n){animation-delay:.14s}.waveform i:nth-child(3n + 1){animation-delay:.28s}
 @keyframes recordingWave{to{transform:scaleY(.38);opacity:.55}}
+
+
+/* Small-phone hero: prevent the headline and floating phone mockup from
+   widening the page beyond the viewport. */
+@media(max-width:390px){
+  .hero-copy,.hero-inner{min-width:0}
+  .hero-copy h1{font-size:clamp(44px,13vw,54px);letter-spacing:-.075em;overflow-wrap:normal}
+  .hero-visual{width:100%;overflow:hidden}
+  .note-top{right:0}
+  .note-bottom{left:0}
+}
+@media(max-width:360px){
+  .hero-inner{padding-left:17px;padding-right:17px}
+  .hero-copy h1{font-size:46px}
+  .hero-actions{align-items:stretch}
+  .hero-actions .button{gap:9px}
+}
+
+@media(max-width:390px){
+  .hero-copy h1{font-size:44px!important;line-height:.98;letter-spacing:-.07em}
+  .hero-visual{width:100%;max-width:100%;overflow:hidden}
+}

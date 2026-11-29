@@ -16,8 +16,9 @@ export function normalizeDiagnosisResponse(input: unknown): { result: DiagnosisR
   if (raw.detected_code === undefined) warnings.push("No fault-code field was returned.");
   if (!Array.isArray(raw.steps) || !Array.isArray(raw.probable_causes)) warnings.push("Some diagnosis details were missing or malformed.");
 
-  const grounded = raw.grounded === true && typeof raw.kb_id === "string" && raw.kb_id.trim().length > 0;
-  if (raw.grounded === true && !grounded) warnings.push("The response claimed grounding but did not include a knowledge-base ID; it is treated as unverified.");
+  const grounded = raw.grounded === true && raw.needs_confirmation !== true && typeof raw.kb_id === "string" && raw.kb_id.trim().length > 0;
+  if (raw.grounded === true && raw.needs_confirmation === true) warnings.push("The response requested clarification; it is treated as unverified until that detail is confirmed.");
+  else if (raw.grounded === true && !grounded) warnings.push("The response claimed grounding but did not include a knowledge-base ID; it is treated as unverified.");
   if (raw.needs_confirmation === true && !nullableText(raw.confirm_question)) warnings.push("The response requested confirmation but did not provide a question.");
   const result: DiagnosisResponse = {
     transcript: text(raw.transcript),
@@ -68,4 +69,106 @@ export function buildDiagnosisNarration(result: DiagnosisResponse): string {
     sections.push("This fault is not verified against the knowledge base. Repair steps have been withheld. Check the exact equipment model and consult a qualified technician.");
   }
   return sections.join("\n\n");
+}
+
+
+export type CustomerDiagnosisSummary = {
+  heading: string;
+  explanation: string;
+  proposedWork: string;
+  uncertainties: string[];
+};
+
+export type DiagnosisReasoning = {
+  observedEvidence: string;
+  extractedCode: string;
+  equipmentIdentity: string;
+  matchStatus: string;
+  matchBasis: string[];
+  reference: string;
+  checkBasis: string;
+  missingEvidence: string[];
+  limits: string[];
+};
+
+/** Build customer-facing language only from the normalized API response.
+ * This intentionally avoids inferring a failed component or promising a repair.
+ */
+export function buildCustomerDiagnosisSummary(result: DiagnosisResponse): CustomerDiagnosisSummary {
+  if (!result.grounded) {
+    return {
+      heading: result.needs_confirmation ? "One detail still needs confirming" : "No verified fault has been established",
+      explanation: result.needs_confirmation
+        ? "The recording does not yet provide enough confirmed information to match a specific fault safely."
+        : result.detected_code
+          ? "The reported code " + result.detected_code + " did not produce a verified knowledge-base match. Its meaning should not be assumed."
+          : "The available recording did not establish a specific, verified fault.",
+      proposedWork: "Do not quote a part replacement or treat a possible cause as a confirmed repair. Confirm the missing details and arrange a qualified inspection.",
+      uncertainties: [
+        result.confirm_question || "The exact make, model and displayed fault code still need to be confirmed.",
+        "No verified fault meaning or model-specific repair recommendation is available from this response.",
+      ],
+    };
+  }
+
+  const codeLabel = result.detected_code ? "The equipment reported code " + result.detected_code + ". " : "";
+  return {
+    heading: "What this finding means",
+    explanation: codeLabel + "The verified reference associates this code with: " + (result.error_meaning || "a fault described by the manufacturer reference") + ". In everyday terms, the code points to an affected system or function; it does not by itself prove that one particular part has failed.",
+    proposedWork: result.steps.length
+      ? "The listed checks are the next diagnostic actions from the matched reference. They help a technician narrow down the issue before deciding whether a repair or replacement is actually needed."
+      : "The response does not authorise a do-it-yourself repair. A qualified technician should assess the equipment and follow the applicable safety procedure.",
+    uncertainties: [
+      "The exact model number was not returned, so model-specific applicability still needs to be checked against the equipment rating plate and manual.",
+      "A reference-code match is not a physical inspection and does not identify a confirmed failed part.",
+      "No parts, labour, repair outcome or final cost have been confirmed by this diagnosis.",
+    ],
+  };
+}
+
+/** Explain the backend's deterministic grounding checks; never ask an LLM to
+ * retrospectively invent a rationale.
+ */
+export function buildDiagnosisReasoning(result: DiagnosisResponse): DiagnosisReasoning {
+  const matchBasis = result.grounded
+    ? [
+        "The detected code is supported by the spoken transcript.",
+        "The backend resolved the manufacturer and code to a verified knowledge-base entry.",
+        "The backend's code-confidence threshold was met and conflicting or superseded code matches were rejected.",
+      ]
+    : result.needs_confirmation
+      ? [
+          "The backend did not accept a verified match and requested clarification instead.",
+          "Repair steps remain withheld until the missing information is confirmed.",
+        ]
+      : [
+          "The backend did not find an unambiguous verified knowledge-base match for the available manufacturer/code information.",
+          "No fault meaning or repair procedure should be inferred from an unverified result.",
+        ];
+
+  return {
+    observedEvidence: result.transcript.trim() || "No usable transcript was returned.",
+    extractedCode: result.detected_code || "No fault code was extracted.",
+    equipmentIdentity: result.grounded
+      ? "The backend used manufacturer identity for the verified reference match, but this response does not expose the manufacturer or exact model as structured fields."
+      : "Manufacturer and exact model are not confirmed by this response.",
+    matchStatus: result.grounded ? "Verified knowledge-base match" : result.needs_confirmation ? "Awaiting clarification" : "Unverified / no match",
+    matchBasis,
+    reference: result.grounded
+      ? [result.source, result.kb_id].filter(Boolean).join(" | ") || "Verified knowledge-base entry"
+      : "No verified reference was attached to this response.",
+    checkBasis: result.grounded
+      ? result.steps.length
+        ? "Each suggested check is taken from the matched knowledge-base entry. These are diagnostic checks, not proof that a component has failed."
+        : "The matched entry did not return technician-approved steps for this response; escalate to a qualified technician."
+      : "No repair checks are justified until the code and equipment identity are verified.",
+    missingEvidence: [
+      "Exact equipment model / rating-plate details are not present in the diagnosis response.",
+      "No physical measurements or on-site component tests were returned.",
+    ],
+    limits: [
+      "The transcript records what was said; it does not independently verify the physical symptom.",
+      "The code match does not establish the exact failed component, required part, repair duration or price.",
+    ],
+  };
 }

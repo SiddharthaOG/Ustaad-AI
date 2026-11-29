@@ -1,4 +1,5 @@
 import type { DiagnosisResponse } from "@/lib/api/contracts";
+import { buildCustomerDiagnosisSummary, buildDiagnosisReasoning } from "@/lib/api/diagnosis-response";
 
 type Props = {
   result: DiagnosisResponse | null;
@@ -22,6 +23,12 @@ export function DiagnosisResult({
   speechLoading = false, speechError = "", speechAudioUrl = "",
   isDemo = false, safetyFirst = false, foodSafety = false,
 }: Props) {
+  const baseCustomerSummary = result ? buildCustomerDiagnosisSummary(result) : null;
+  const customerSummary = baseCustomerSummary && safetyFirst
+    ? { ...baseCustomerSummary, proposedWork: "Safety-first scenario: stop work, keep clear of exposed wiring and safety devices, and arrange assessment by a qualified technician. No DIY repair is authorised." }
+    : baseCustomerSummary;
+  const reasoning = result ? buildDiagnosisReasoning(result) : null;
+
   return (
     <section className={`panel result-panel ${isDemo ? "is-demo-result" : ""}`} aria-labelledby="diagnosis-heading" aria-live="polite">
       <div className="result-top">
@@ -72,6 +79,36 @@ export function DiagnosisResult({
             <div className="diagnosis-section-heading"><strong>What Ustaad heard</strong>{result.transcript && onCopy && <button type="button" className="quiet-copy-button" onClick={() => onCopy(result.transcript, "Transcript")}>Copy</button>}</div>
             <p>{result.transcript || "No transcript was returned. Please verify the recording or provide the symptoms again."}</p>
           </div>
+
+          {customerSummary && (
+            <section className={"customer-explanation " + (result.grounded ? "is-grounded" : "is-unverified")} aria-labelledby="customer-explanation-title">
+              <div className="diagnosis-section-heading"><strong id="customer-explanation-title">Customer-ready explanation</strong><span>{result.grounded ? "REFERENCE-BASED" : "NOT VERIFIED"}</span></div>
+              <h3>{customerSummary.heading}</h3>
+              <p>{customerSummary.explanation}</p>
+              <div className="customer-work-note"><strong>What happens next</strong><p>{customerSummary.proposedWork}</p></div>
+              <div className="customer-uncertainty"><strong>What is still uncertain</strong><ul>{customerSummary.uncertainties.map((item) => <li key={item}>{item}</li>)}</ul></div>
+            </section>
+          )}
+
+          {reasoning && (
+            <details className="diagnosis-reasoning" open>
+              <summary><span><strong>Why this diagnosis?</strong><small>Evidence and backend match checks</small></span><span className={result.grounded ? "reasoning-status verified" : "reasoning-status"}>{reasoning.matchStatus}</span></summary>
+              <div className="reasoning-content">
+                <div className="reasoning-grid">
+                  <div><span className="reasoning-label">OBSERVED INPUT</span><p>{reasoning.observedEvidence}</p></div>
+                  <div><span className="reasoning-label">EXTRACTED CODE</span><p>{reasoning.extractedCode}</p></div>
+                  <div><span className="reasoning-label">MAKE / MODEL</span><p>{reasoning.equipmentIdentity}</p></div>
+                </div>
+                <div className="reasoning-block"><span className="reasoning-label">WHY THE BACKEND ACCEPTED / REJECTED THE MATCH</span><ul>{reasoning.matchBasis.map((item) => <li key={item}>{item}</li>)}</ul></div>
+                <div className="reasoning-block"><span className="reasoning-label">KNOWLEDGE-BASE REFERENCE</span><p>{reasoning.reference}</p></div>
+                <div className="reasoning-block"><span className="reasoning-label">WHY THESE CHECKS?</span><p>{reasoning.checkBasis}</p></div>
+                <div className="reasoning-grid reasoning-caveats">
+                  <div><span className="reasoning-label">MISSING EVIDENCE</span><ul>{reasoning.missingEvidence.map((item) => <li key={item}>{item}</li>)}</ul></div>
+                  <div><span className="reasoning-label">WHAT CANNOT BE CONCLUDED</span><ul>{reasoning.limits.map((item) => <li key={item}>{item}</li>)}</ul></div>
+                </div>
+              </div>
+            </details>
+          )}
 
           {result.safety_alert?.trim() && (
             <div className="safety-alert" role="alert">
