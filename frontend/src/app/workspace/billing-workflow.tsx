@@ -24,6 +24,13 @@ const STORAGE_KEY = "ustaad-ai:recent-bills:v1";
 const money = (value: number | string) => Number(value).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const makeId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 
+function getMentionedTotal(mention: string): number | null {
+  const match = mention.match(/(?:grand\s+)?total\D{0,16}([0-9][0-9,]*(?:\.\d{1,2})?)/i);
+  if (!match) return null;
+  const amount = Number(match[1].replace(/,/g, ""));
+  return Number.isFinite(amount) && amount >= 0 ? amount : null;
+}
+
 function toEditableItems(items: BillItem[]): EditableBillItem[] {
   return items.filter((item) => !!item && typeof item === "object" &&
     typeof item.name === "string" && typeof item.qty === "string" && typeof item.unit === "string" &&
@@ -501,7 +508,25 @@ export function BillingWorkflow({ active, initialCustomer = "", initialJobDescri
           </>
         )}
         {(missingPrices > 0 || unsupportedMentions.length > 0) && <div className="billing-confirm-guidance" role="status"><strong>Confirmation is blocked until the bill is complete.</strong>{missingPrices > 0 && <span>{missingPrices} line item(s) still need a confirmed unit price.</span>}{unsupportedMentions.length > 0 && <span>{unsupportedMentions.length} unresolved mention(s) need review below.</span>}</div>}
-        {unsupportedMentions.length > 0 && <div className="billing-unsupported"><strong>Unresolved mentions - review before confirming</strong><p>Check whether each mention changes the bill. Add any charge as a line item first; only then mark the mention resolved.</p><ul>{unsupportedMentions.map((mention, index) => <li key={`${mention}-${index}`}><span>{mention}</span><button type="button" disabled={loading || confirming} onClick={() => { setUnsupportedMentions((current) => current.filter((_, mentionIndex) => mentionIndex !== index)); clearConfirmedBill(); setNotice("Mention marked reviewed. Confirm only if it does not require another billable line."); }}>Mark reviewed &amp; resolved</button></li>)}</ul></div>}
+        {unsupportedMentions.length > 0 && <div className="billing-unsupported">
+          <strong>Unresolved mentions - review before confirming</strong>
+          <p>These are words the extractor could not safely turn into charges. They are not bill items. Choose what each mention means before confirming.</p>
+          <ul>{unsupportedMentions.map((mention, index) => {
+            const spokenTotal = getMentionedTotal(mention);
+            const totalMismatch = spokenTotal !== null && missingPrices === 0 && items.length > 0 && Math.abs(spokenTotal - estimate) > 0.009;
+            return <li key={`${mention}-${index}`} className="billing-mention-row">
+              <div className="billing-mention-copy">
+                <strong>{mention}</strong>
+                {spokenTotal !== null && <span>{missingPrices > 0 ? `Spoken total: INR ${money(spokenTotal)}. Complete all line prices before comparing totals.` : `Spoken total: INR ${money(spokenTotal)} | Itemised total: INR ${money(estimate)}.`}</span>}
+                {totalMismatch && <span className="billing-mention-warning">Difference: INR ${money(Math.abs(spokenTotal! - estimate))}. If this is a real charge, add it as a separate line item. Do not add the spoken total itself as a line.</span>}
+              </div>
+              <div className="billing-mention-actions">
+                {totalMismatch && <button type="button" className="billing-mention-add" disabled={loading || confirming} onClick={() => { addItem(); setNotice("A blank line was added. Enter the missing charge and price, then review this spoken total again."); }}>Add missing charge</button>}
+                <button type="button" disabled={loading || confirming || (spokenTotal !== null && missingPrices > 0)} onClick={() => { setUnsupportedMentions((current) => current.filter((_, mentionIndex) => mentionIndex !== index)); clearConfirmedBill(); setError(""); setNotice(spokenTotal !== null ? `You chose to use the itemised line total of INR ${money(estimate)} and ignore the separately spoken total of INR ${money(spokenTotal)}. The backend will calculate the bill from line items only.` : "You confirmed this mention does not represent an additional charge. The backend will calculate the bill from the itemised lines only."); }}>{spokenTotal !== null ? "Use itemised total; ignore spoken total" : "No extra charge - mark reviewed"}</button>
+              </div>
+            </li>;
+          })}</ul>
+        </div>}
         <div className="billing-totals" aria-live="polite">
           <div><span>Provisional estimate</span><strong>{estimateComplete ? `₹${money(estimate)}` : "Incomplete"}</strong></div>
           <small>{missingPrices ? `${missingPrices} line(s) need price confirmation. ` : ""}Browser estimate only; backend confirmation is authoritative. No GST included.</small>
