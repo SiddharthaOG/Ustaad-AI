@@ -8,7 +8,7 @@ async function loadTs(relativePath) {
   return import(`data:text/javascript;base64,${Buffer.from(output).toString("base64")}`);
 }
 
-const { normalizeDiagnosisResponse, buildDiagnosisNarration } = await loadTs("../src/lib/api/diagnosis-response.ts");
+const { normalizeDiagnosisResponse, buildDiagnosisNarration, buildCustomerDiagnosisSummary, buildDiagnosisReasoning } = await loadTs("../src/lib/api/diagnosis-response.ts");
 const { diagnosisDemoScenarios } = await loadTs("../src/lib/api/diagnosis-scenarios.ts");
 
 for (const key of ["verified-safety", "unverified", "clarification", "no-code"]) {
@@ -62,13 +62,33 @@ const awaitingConfirmation = normalizeDiagnosisResponse({
   grounded: true, kb_id: "KB-1", needs_confirmation: true, confirm_question: "What model is this?",
   steps: ["Perform the repair"], probable_causes: [], transcript: "Test",
 });
-assert.equal(awaitingConfirmation.result.grounded, true);
+assert.equal(awaitingConfirmation.result.grounded, false);
 assert.equal(awaitingConfirmation.result.steps.length, 0);
 assert.ok(awaitingConfirmation.warnings.some((warning) => warning.includes("clarification")));
 
 const pendingNarration = buildDiagnosisNarration(awaitingConfirmation.result);
 assert.match(pendingNarration, /needs one more detail/i);
 assert.doesNotMatch(pendingNarration, /Step 1\./);
+
+
+const customerSummary = buildCustomerDiagnosisSummary(fullDiagnosis);
+assert.match(customerSummary.explanation, /CH05/);
+assert.match(customerSummary.explanation, /Communication problem/);
+assert.match(customerSummary.uncertainties.join(" "), /exact model number/i);
+assert.match(customerSummary.proposedWork, /diagnostic actions/i);
+const reasoning = buildDiagnosisReasoning(fullDiagnosis);
+assert.match(reasoning.observedEvidence, /LG AC mein CH05/);
+assert.match(reasoning.reference, /LG India guide/);
+assert.match(reasoning.equipmentIdentity, /does not expose the manufacturer or exact model/i);
+assert.match(reasoning.matchBasis.join(" "), /spoken transcript/i);
+assert.match(reasoning.checkBasis, /matched knowledge-base entry/i);
+assert.match(reasoning.limits.join(" "), /does not establish the exact failed component/i);
+
+const unverifiedSummary = buildCustomerDiagnosisSummary(awaitingConfirmation.result);
+assert.match(unverifiedSummary.heading, /confirming/i);
+assert.match(unverifiedSummary.proposedWork, /Do not quote/i);
+assert.equal(buildDiagnosisReasoning(awaitingConfirmation.result).matchStatus, "Awaiting clarification");
+assert.doesNotMatch(unverifiedSummary.explanation, /faulty compressor|replace the/i);
 
 const incomplete = normalizeDiagnosisResponse({ grounded: false, needs_confirmation: true, steps: "bad" });
 assert.equal(incomplete.result.transcript, "");

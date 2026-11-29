@@ -44,6 +44,7 @@ export default function Home() {
   const [selectedScenario, setSelectedScenario] = useState<ScenarioId>("rajesh");
   const [roleplayRunId, setRoleplayRunId] = useState(0);
   const [tourPlaybackHeard, setTourPlaybackHeard] = useState(false);
+  const [diagnosisReviewAcknowledged, setDiagnosisReviewAcknowledged] = useState(false);
   const [billingContext, setBillingContext] = useState<{ customer: string; jobDescription: string } | null>(null);
   const [diagnosisLoading, setDiagnosisLoading] = useState(false);
   const [diagnosisError, setDiagnosisError] = useState("");
@@ -116,7 +117,6 @@ export default function Home() {
     setUploadedAudioFile(null);
     setAudioName("");
     setAudioValidationError("");
-    setSpeechAudioUrl(""); setSpeechError(""); setDiagnosis(null);
     invalidateSpeech();
     setDiagnosis(null);
     setDiagnosisWarnings([]);
@@ -128,15 +128,13 @@ export default function Home() {
   const endRecording = () => { void stopRecording().then(() => { if (workshopTourStep === 1) setWorkshopTourStep(2); else if (workshopTourStep === 3) setWorkshopTourStep(4); else if (workshopTourStep === 5) { setTourPlaybackHeard(false); setWorkshopTourStep(6); } }); liveTranscript.stop(); };
   const clearAudio = () => {
     cancelDiagnosisRequest();
-    liveTranscript.stop(); clearRecording(); liveTranscript.clear(); setUploadedAudioUrl(""); setUploadedAudioFile(null); setAudioName(""); setAudioValidationError(""); setSpeechAudioUrl(""); setSpeechError(""); setDiagnosis(null); setDiagnosisWarnings([]); setDiagnosisError(""); setDiagnosisSubmitted(false);
-    liveTranscript.stop(); clearRecording(); liveTranscript.clear(); setUploadedAudioUrl(""); setUploadedAudioFile(null); setAudioName(""); setAudioValidationError(""); invalidateSpeech(); setDiagnosis(null); setDiagnosisWarnings([]); setDiagnosisError(""); setDiagnosisSubmitted(false);
+    liveTranscript.stop(); clearRecording(); liveTranscript.clear(); setUploadedAudioUrl(""); setUploadedAudioFile(null); setAudioName(""); setAudioValidationError(""); invalidateSpeech(); setDiagnosis(null); setDiagnosisWarnings([]); setDiagnosisError(""); setDiagnosisSubmitted(false); setDiagnosisReviewAcknowledged(false);
     if (audioInput.current) audioInput.current.value = "";
   };
   const handleAudioFile = async (file?: File) => {
     if (!file) return;
     cancelDiagnosisRequest();
-    liveTranscript.stop(); clearRecording(); setUploadedAudioUrl(""); setUploadedAudioFile(null); setAudioName(""); setSpeechAudioUrl(""); setSpeechError(""); setDiagnosis(null); setDiagnosisWarnings([]); setDiagnosisError(""); setDiagnosisSubmitted(false);
-    liveTranscript.stop(); clearRecording(); setUploadedAudioUrl(""); setUploadedAudioFile(null); setAudioName(""); invalidateSpeech(); setDiagnosis(null); setDiagnosisWarnings([]); setDiagnosisError(""); setDiagnosisSubmitted(false);
+    liveTranscript.stop(); clearRecording(); setUploadedAudioUrl(""); setUploadedAudioFile(null); setAudioName(""); invalidateSpeech(); setDiagnosis(null); setDiagnosisWarnings([]); setDiagnosisError(""); setDiagnosisSubmitted(false); setDiagnosisReviewAcknowledged(false);
     const validation = await validateDiagnosisWav(file);
     if (!validation.valid) { setAudioName(""); setAudioValidationError(validation.message); if (audioInput.current) audioInput.current.value = ""; return; }
     setUploadedAudioUrl(URL.createObjectURL(validation.file)); setUploadedAudioFile(validation.file); setAudioName(validation.file.name); setAudioValidationError("");
@@ -182,9 +180,9 @@ export default function Home() {
     const controller = new AbortController();
     diagnosisAbort.current = controller;
     setDiagnosisLoading(true);
+    setDiagnosisReviewAcknowledged(false);
     setDiagnosisIsDemo(false);
     setDiagnosisError("");
-    setSpeechAudioUrl(""); setSpeechError(""); setDiagnosis(null);
     invalidateSpeech();
     setDiagnosis(null);
     setDiagnosisSubmitted(true);
@@ -282,17 +280,31 @@ export default function Home() {
   };
 
   const continueToBilling = () => {
+    if (!diagnosis || diagnosisLoading || !diagnosisReviewAcknowledged) {
+      setNotice("Review the diagnosis findings and acknowledge them before continuing to the sample bill.");
+      return;
+    }
     setRoleplayRunId((current) => current + 1);
     setBillingContext({ customer: scenario.customer, jobDescription: scenario.job });
     setMode("billing");
   };
 
+  const startWorkshopScenario = () => {
+    clearDiagnosis();
+    setBillingContext(null);
+    setRoleplayRunId((current) => current + 1);
+    setDiagnosisReviewAcknowledged(false);
+    setTourPlaybackHeard(false);
+    setMode("diagnose");
+    setWorkshopTourStep(0);
+  };
+
 
   return (
     <main className="app-shell">
-      {workshopTourStep===-2 && <div className="workshop-intro-backdrop" role="dialog" aria-modal="true" aria-labelledby="scenario-picker-title"><section className="workshop-intro-card scenario-picker-card"><span className="workshop-intro-kicker">USTAAD AI · THREE WORKSHOP STORIES</span><h2 id="scenario-picker-title">Choose a day in the workshop.</h2><p>Three people, three problems, one shared workflow.</p><div className="scenario-picker-grid">{(Object.keys(SCENARIOS) as ScenarioId[]).map((id)=>{const item=SCENARIOS[id];return <button type="button" key={id} className={"scenario-choice "+(selectedScenario===id?"is-selected":"")} onClick={()=>setSelectedScenario(id)}><span className="scenario-choice-initials">{item.initials}</span><span className="scenario-choice-badge">{item.badge}</span><strong>{item.title}</strong><small>{item.subtitle}</small><span className="scenario-choice-select">{selectedScenario===id?"SELECTED":"CHOOSE STORY"}</span></button>;})}</div><div className="workshop-intro-actions"><button type="button" className="workshop-secondary" onClick={()=>setWorkshopTourStep(-1)}>Not now</button><button type="button" className="workshop-primary" onClick={()=>{clearDiagnosis();setMode("diagnose");setWorkshopTourStep(0);}}>Continue with {scenario.mechanic} <span>-&gt;</span></button></div><small>Recording and diagnosis use the connected API. Billing uses labelled sample fixtures.</small></section></div>}
-      {workshopTourStep===0 && <div className="workshop-intro-backdrop" role="dialog" aria-modal="true" aria-labelledby="workshop-intro-title"><section className="workshop-intro-card"><span className="workshop-intro-kicker">USTAAD AI PRESENTS · {scenario.badge}</span><div className="workshop-intro-scene"><span className="workshop-scene-time">A DAY IN THE WORKSHOP</span><span className="workshop-scene-icon">{scenario.initials}</span><span className="workshop-scene-caption">{scenario.mechanic.toUpperCase()}'S STORY</span></div><h2 id="workshop-intro-title">You're {scenario.mechanic}. Here's today's job.</h2><p>{scenario.problem}</p><p className="workshop-intro-prompt">{scenario.equipment}</p><div className="workshop-intro-actions"><button type="button" className="workshop-secondary" onClick={()=>setWorkshopTourStep(-2)}>Back to stories</button><button type="button" className="workshop-primary" onClick={()=>setWorkshopTourStep(1)}>Enter the workshop <span>-&gt;</span></button></div><small>Only show a code meaning or repair step as verified when a grounded reference is returned.</small></section></div>}
-      {workshopTourStep>=1 && workshopTourStep<=8 && <aside className="workshop-coach" role="status" aria-live="polite"><div className="workshop-coach-top"><span>{scenario.mechanic.toUpperCase()} · {scenario.customer.toUpperCase()}</span><span>{workshopTourStep}/8</span></div><div className="workshop-coach-progress"><i style={{width:(workshopTourStep/8*100)+'%'}} /></div><h3>{coachTitles[workshopTourStep]}</h3><p>{coachDescriptions[workshopTourStep]}</p>{workshopTourStep===6 && <button type="button" className="workshop-primary workshop-coach-action" disabled={!tourPlaybackHeard} onClick={()=>setWorkshopTourStep(7)}>{tourPlaybackHeard?"I've reviewed the recording":"Play the recording to continue"} <span>-&gt;</span></button>}{workshopTourStep===8 && <button type="button" className="workshop-primary workshop-coach-action" onClick={()=>{setWorkshopTourStep(-1);continueToBilling();}}>Continue to billing <span>-&gt;</span></button>}<button type="button" className="workshop-coach-skip" onClick={()=>setWorkshopTourStep(-1)}>Exit guided demo</button></aside>}<aside className="sidebar">
+      {workshopTourStep===-2 && <div className="workshop-intro-backdrop" role="dialog" aria-modal="true" aria-labelledby="scenario-picker-title"><section className="workshop-intro-card scenario-picker-card"><span className="workshop-intro-kicker">USTAAD AI · THREE WORKSHOP STORIES</span><h2 id="scenario-picker-title">Choose a day in the workshop.</h2><p>Three people, three problems, one shared workflow.</p><div className="workshop-judge-promise"><strong>Voice in. Evidence out. Clear next steps.</strong><span>Live recording, then grounded diagnosis, technician-reviewed action and a clearly labelled sample bill.</span><small>Ustaad shows uncertainty instead of inventing a confident answer.</small></div><div className="scenario-picker-grid">{(Object.keys(SCENARIOS) as ScenarioId[]).map((id)=>{const item=SCENARIOS[id];return <button type="button" key={id} className={"scenario-choice "+(selectedScenario===id?"is-selected":"")} onClick={()=>{if(id!==selectedScenario){clearDiagnosis();setBillingContext(null);setDiagnosisReviewAcknowledged(false);}setSelectedScenario(id);}}><span className="scenario-choice-initials">{item.initials}</span><span className="scenario-choice-badge">{item.badge}</span><strong>{item.title}</strong><small>{item.subtitle}</small><span className="scenario-choice-select">{selectedScenario===id?"SELECTED":"CHOOSE STORY"}</span></button>;})}</div><div className="workshop-intro-actions"><button type="button" className="workshop-secondary" onClick={()=>setWorkshopTourStep(-1)}>Not now</button><button type="button" className="workshop-primary" onClick={startWorkshopScenario}>Continue with {scenario.mechanic} <span>-&gt;</span></button></div><small>Recording and diagnosis use the connected API. Billing uses labelled sample fixtures.</small></section></div>}
+      {workshopTourStep===0 && <div className="workshop-intro-backdrop" role="dialog" aria-modal="true" aria-labelledby="workshop-intro-title"><section className="workshop-intro-card"><span className="workshop-intro-kicker">USTAAD AI PRESENTS · {scenario.badge}</span><div className="workshop-intro-scene"><span className="workshop-scene-time">A DAY IN THE WORKSHOP</span><span className="workshop-scene-icon">{scenario.initials}</span><span className="workshop-scene-caption">{scenario.mechanic.toUpperCase()}'S STORY</span></div><h2 id="workshop-intro-title">You're {scenario.mechanic}. Here's today's job.</h2><p>{scenario.problem}</p><p className="workshop-intro-prompt">{scenario.equipment}</p><div className="workshop-intro-steps" aria-label="What the judge will see"><span><b>01</b> Capture the complaint</span><span><b>02</b> Verify what the evidence supports</span><span><b>03</b> Review next steps and sample billing</span></div><div className="workshop-intro-actions"><button type="button" className="workshop-secondary" onClick={()=>setWorkshopTourStep(-2)}>Back to stories</button><button type="button" className="workshop-primary" onClick={()=>setWorkshopTourStep(1)}>Enter the workshop <span>-&gt;</span></button></div><small>Only show a code meaning or repair step as verified when a grounded reference is returned.</small></section></div>}
+      {workshopTourStep>=1 && workshopTourStep<=8 && <aside className="workshop-coach" role="status" aria-live="polite"><div className="workshop-coach-top"><span>{scenario.mechanic.toUpperCase()} · {scenario.customer.toUpperCase()}</span><span>{workshopTourStep}/8</span></div><div className="workshop-coach-progress"><i style={{width:(workshopTourStep/8*100)+'%'}} /></div><h3>{coachTitles[workshopTourStep]}</h3><p>{coachDescriptions[workshopTourStep]}</p>{workshopTourStep===6 && <button type="button" className="workshop-primary workshop-coach-action" disabled={!tourPlaybackHeard} onClick={()=>setWorkshopTourStep(7)}>{tourPlaybackHeard?"I've reviewed the recording":"Play the recording to continue"} <span>-&gt;</span></button>}{workshopTourStep===8 && <button type="button" className="workshop-primary workshop-coach-action" disabled={!diagnosis || diagnosisLoading} onClick={()=>{if(!diagnosisReviewAcknowledged){setDiagnosisReviewAcknowledged(true);return;}setWorkshopTourStep(-1);continueToBilling();}}>{diagnosisReviewAcknowledged?"Continue to sample billing":"Acknowledge findings to continue"} <span>-&gt;</span></button>}<button type="button" className="workshop-coach-skip" onClick={()=>setWorkshopTourStep(-1)}>Exit guided demo</button></aside>}<aside className="sidebar">
         <Link className="brand" href="/" aria-label="Ustaad AI home">
           <span className="brand-mark">u.</span>
           <span><strong>ustaad<span className="brand-ai">.ai</span></strong><small>THE WORKSHOP COPILOT</small></span>
@@ -355,7 +367,7 @@ export default function Home() {
                 </section>
 
                 <DiagnosisResult result={diagnosis} loading={diagnosisLoading} error={diagnosisError} hasSubmitted={diagnosisSubmitted} warnings={diagnosisWarnings} onRetry={(audioBlob || uploadedAudioFile) ? () => void analyseDiagnosis() : undefined} onSpeak={() => void speakDiagnosis()} onCopy={(value, label) => void copyDiagnosisText(value, label)} speechLoading={speechLoading} speechError={speechError} speechAudioUrl={speechAudioUrl} isDemo={diagnosisIsDemo} safetyFirst={selectedScenario==="amit"} foodSafety={selectedScenario==="imran"} />
-                {diagnosis && workshopTourStep === 8 && <div className="roleplay-result-actions"><span>Live diagnosis response - review before acting</span><button type="button" onClick={() => { setWorkshopTourStep(-1); continueToBilling(); }}>Continue {scenario.customer}'s job to billing <span></span></button></div>}
+                {diagnosis && workshopTourStep === 8 && <div className="roleplay-result-actions"><span>{diagnosisReviewAcknowledged ? "Findings acknowledged ? billing remains a sample workflow" : "Review the customer explanation, evidence, source and uncertainty above."}</span><button type="button" disabled={!diagnosisReviewAcknowledged} onClick={() => { setWorkshopTourStep(-1); continueToBilling(); }}>Continue {scenario.customer}'s job to billing <span></span></button></div>}
               </div>
 
 

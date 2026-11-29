@@ -86,4 +86,12 @@ console.log("✔ PDF reference metadata is stable and included in the print layo
 console.log("✔ the guided demo calls the real backend confirmation endpoint");
 console.log("✔ the billing UI uses print-to-PDF and no longer offers WhatsApp sharing");
 
+
+const workshopSource = await readFile(new URL("../src/app/workspace/page.tsx", import.meta.url), "utf8");
+for (const scenario of ["rajesh", "amit", "imran"]) assert.ok(workshopSource.includes(scenario), "Missing guided scenario: " + scenario);
+assert.ok(workshopSource.includes("if (!diagnosis || diagnosisLoading || !diagnosisReviewAcknowledged)"), "Billing must be gated by a reviewed diagnosis");
+assert.ok(workshopSource.includes('key={selectedScenario + "-" + roleplayRunId}'), "Billing must remount for each scenario run");
+assert.ok(workshopSource.includes("setBillingContext(null)"), "Changing scenario must clear prior billing context");
+console.log("PASS three scenarios are present; diagnosis acknowledgement and scenario billing reset are enforced");
+
 console.log("PASS spoken-total mismatch, match and incomplete states expose safe review actions");
