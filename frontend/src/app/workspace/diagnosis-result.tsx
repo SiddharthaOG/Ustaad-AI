@@ -8,6 +8,7 @@ type Props = {
   warnings?: string[];
   onRetry?: () => void;
   onSpeak?: () => void;
+  onCopy?: (value: string, label: string) => void;
   speechLoading?: boolean;
   speechError?: string;
   speechAudioUrl?: string;
@@ -17,7 +18,7 @@ type Props = {
 };
 
 export function DiagnosisResult({
-  result, loading, error, hasSubmitted, warnings = [], onRetry, onSpeak,
+  result, loading, error, hasSubmitted, warnings = [], onRetry, onSpeak, onCopy,
   speechLoading = false, speechError = "", speechAudioUrl = "",
   isDemo = false, safetyFirst = false, foodSafety = false,
 }: Props) {
@@ -33,21 +34,23 @@ export function DiagnosisResult({
       </div>
 
       {loading ? (
-        <div className="diagnosis-state" role="status">
+        <div className="diagnosis-state diagnosis-loading-state" role="status" aria-live="polite">
           <span className="diagnosis-spinner" />
-          <strong>Ustaad is examining the symptoms…</strong>
-          <p>This can take a few seconds. Keep this page open.</p>
+          <div><strong>Ustaad is examining the symptoms…</strong><p>Listening to the recording, checking available references and preparing the findings.</p></div>
+          <div className="diagnosis-skeleton" aria-hidden="true"><i /><i /><i /></div>
         </div>
       ) : error ? (
         <div className="diagnosis-error" role="alert">
           <strong>We couldn’t complete the diagnosis.</strong>
           <p>{error}</p>
-          <small>Your recording stays here. Check the connection and try again.</small>
+          <small>Your recording stays here. Check the connection, then retry with the same recording or retake it.</small>
           {onRetry && <button type="button" className="diagnosis-retry" onClick={onRetry}>Retry with the same recording</button>}
         </div>
       ) : !result ? (
-        <div className="empty-result">
-          {hasSubmitted ? "Your diagnosis will appear here when the analysis is complete." : "Your findings will appear here after you describe the problem and select Analyse."}
+        <div className="empty-result diagnosis-empty-state">
+          <span className="diagnosis-empty-mark" aria-hidden="true">⌁</span>
+          <strong>{hasSubmitted ? "Your findings are being prepared" : "Ready when you are"}</strong>
+          <p>{hasSubmitted ? "The diagnosis will appear here as soon as analysis completes." : "Record or upload the equipment symptoms, then select Analyse the problem. Ustaad will show the result and whether it is grounded in a reference."}</p>
         </div>
       ) : (
         <>
@@ -66,7 +69,7 @@ export function DiagnosisResult({
           {foodSafety && !result.grounded && <div className="source-note" role="status">No refrigerator-specific grounded result is available from this response. Ustaad will not reuse air-conditioner guidance to invent a refrigerator fault meaning or repair procedure. Escalate to a qualified refrigeration technician.</div>}
           {result.detected_code && <div className="source-note code-extraction-note"><strong>Equipment code extracted: {result.detected_code}</strong><p>The code came from the diagnosis response. Its meaning is actionable only when matched to the exact equipment make and model.</p></div>}
           <div className="diagnosis-transcript">
-            <strong>What Ustaad heard</strong>
+            <div className="diagnosis-section-heading"><strong>What Ustaad heard</strong>{result.transcript && onCopy && <button type="button" className="quiet-copy-button" onClick={() => onCopy(result.transcript, "Transcript")}>Copy</button>}</div>
             <p>{result.transcript || "No transcript was returned. Please verify the recording or provide the symptoms again."}</p>
           </div>
 
@@ -117,7 +120,7 @@ export function DiagnosisResult({
 
           {!safetyFirst && !(foodSafety && !result.grounded) && result.spoken_summary && (
             <div className="spoken-summary">
-              <div><strong>Ustaad’s summary</strong><p>{result.spoken_summary}</p></div>
+              <div><div className="diagnosis-section-heading"><strong>Ustaad’s summary</strong>{onCopy && <button type="button" className="quiet-copy-button" onClick={() => onCopy(result.spoken_summary, "Summary")}>Copy</button>}</div><p>{result.spoken_summary}</p></div>
               {onSpeak && (
                 <button type="button" onClick={onSpeak} disabled={speechLoading} aria-label="Generate spoken diagnosis">
                   {speechLoading ? "Preparing audio..." : speechAudioUrl ? "Generate again" : "Listen"}

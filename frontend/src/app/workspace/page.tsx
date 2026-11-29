@@ -70,6 +70,15 @@ export default function Home() {
   };
 
   const audioUrl = recordedAudioUrl || uploadedAudioUrl;
+  const formatDuration = (value: number) => `${String(Math.floor(value / 60)).padStart(2, "0")}:${String(value % 60).padStart(2, "0")}`;
+  const copyDiagnosisText = async (value: string, label: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setNotice(`${label} copied to clipboard.`);
+    } catch {
+      setNotice("Clipboard access is unavailable in this browser.");
+    }
+  };
   const scenario = SCENARIOS[selectedScenario];
   const coachTitles = ["","First, let the person explain.","Listen back before deciding.","Let's improve the recording.","Clear that take.","Now capture the useful details.","Review what you recorded.","Send the complaint for analysis.","Review Ustaad's response."];
   const coachDescriptions = ["","Say: " + scenario.first + " Then stop.","Your first recording is ready. Click Retake.","Record a clearer account, adding relevant details.","Click Clear to discard that take.","Final recording: " + scenario.final,"Play the recording and review it before proceeding.","Click Analyse. The actual recording goes to the connected API; it may ask for clarification rather than guess.","Review findings, grounding status, safety guidance and source. Then continue to sample billing."];
@@ -326,12 +335,12 @@ export default function Home() {
                   <div className="panel-heading"><div><span className="step-label">TELL US THE PROBLEM</span><h2>Talk to Ustaad</h2></div><span className="voice-badge"><span className="pulse" /> VOICE FIRST</span></div>
                   <p className="panel-copy">Describe the symptoms in Hindi, English or Hinglish.</p>
                   {workshopTourStep>=1 && workshopTourStep<=8 && <div className="scenario-recording-brief"><strong>{scenario.mechanic} · {scenario.customer}</strong><p>{scenario.equipment}</p>{selectedScenario==="rajesh" && <small>Read the exact make, model and displayed code aloud. The LG source pack maps CH67 to an outdoor-unit fan problem; confirm applicability for the exact model.</small>}{selectedScenario==="imran" && <small>Include displayed temperature, target temperature, duration and perishable stock.</small>}{selectedScenario==="amit" && <small>Do not touch exposed wiring, bypass a safety switch or open a refrigerant circuit.</small>}</div>}
-                  {(recording || recorderStatus === "requesting") && <div className={`recording-signal ${recording ? "is-live" : "is-requesting"}`} role="status" aria-live="polite"><span className="recording-signal-dot" /><span className="recording-signal-label">{recording ? "Ustaad is listening" : "Connecting to your microphone..."}</span>{recording && <span className="input-meter" aria-label={inputLevel > 0.015 ? "Microphone input detected" : "Waiting for microphone input"}>{Array.from({ length: 12 }, (_, index) => <i key={index} className={inputLevel > (index + 1) / 16 ? "active" : ""} />)}</span>}{recording && <span className="recording-signal-hint">{inputLevel > 0.015 ? "Voice input detected" : "Speak to test your mic"}</span>}</div>}
+                  {(recording || recorderStatus === "requesting" || recorderStatus === "processing") && <div className={`recording-signal ${recording ? "is-live" : recorderStatus === "processing" ? "is-processing" : "is-requesting"}`} role="status" aria-live="polite"><span className="recording-signal-dot" /><span className="recording-signal-label">{recording ? "Recording in progress" : recorderStatus === "processing" ? "Preparing your recording..." : "Waiting for microphone permission"}</span>{recording && <span className="input-meter" aria-label={inputLevel > 0.015 ? "Microphone input detected" : "Waiting for microphone input"}>{Array.from({ length: 12 }, (_, index) => <i key={index} className={inputLevel > (index + 1) / 16 ? "active" : ""} />)}</span>}{recording && <span className="recording-signal-hint">{inputLevel > 0.015 ? "Voice input detected" : "Microphone connected · speak when ready"}</span>}</div>}
                   <div className={`record-zone ${recording ? "is-recording" : ""} ${[1,3,5].includes(workshopTourStep) ? "tour-target" : ""}`}>
                     <button className={`record-button ${recording ? "recording" : ""}`} onClick={recording ? endRecording : beginRecording} disabled={recorderStatus === "requesting" || recorderStatus === "processing"} aria-label={recording ? "Stop recording" : "Start recording"}><span>{recording ? "?" : "?"}</span></button>
-                    <strong>{recording ? "Listening... tap to stop" : audioBlob || audioName ? "Voice note captured" : "Tap to speak"}</strong>
-                    <small>{recording ? `00:${String(seconds).padStart(2, "0")} / 00:15` : audioName || "Up to 15 seconds  Speak naturally"}</small>
-                    {recording && <div className="waveform">{Array.from({ length: 31 }, (_, i) => <i key={i} style={{ height: `${10 + ((i * 17) % 28)}px` }} />)}</div>}
+                    <strong>{recording ? "Recording · tap to finish" : recorderStatus === "requesting" ? "Allow microphone access" : recorderStatus === "processing" ? "Preparing audio..." : audioBlob || audioName ? "Recording ready to review" : "Tap to start recording"}</strong>
+                    <small>{recording ? `${formatDuration(seconds)} / 00:15` : recorderStatus === "processing" ? "Converting audio for diagnosis" : audioName || "Up to 15 seconds · Speak naturally"}</small>
+                    {recording && <div className="waveform" role="img" aria-label={`Live microphone waveform, ${formatDuration(seconds)} recorded`}>{Array.from({ length: 31 }, (_, i) => { const level = Math.max(0.08, inputLevel); const variation = Math.abs(Math.sin((i + 1) * 1.73)); return <i key={i} style={{ height: `${5 + level * variation * 34}px` }} />; })}</div>}
                   </div>
                   {recorderError && <p className="file-picked" role="alert">{recorderError}</p>}
                   {audioValidationError && <p className="file-picked" role="alert">{audioValidationError}</p>}
@@ -345,7 +354,7 @@ export default function Home() {
                   <div className="privacy-note"><span className="icon" aria-hidden="true">i</span> Recordings are not stored by Ustaad.</div>
                 </section>
 
-                <DiagnosisResult result={diagnosis} loading={diagnosisLoading} error={diagnosisError} hasSubmitted={diagnosisSubmitted} warnings={diagnosisWarnings} onRetry={(audioBlob || uploadedAudioFile) ? () => void analyseDiagnosis() : undefined} onSpeak={() => void speakDiagnosis()} speechLoading={speechLoading} speechError={speechError} speechAudioUrl={speechAudioUrl} isDemo={diagnosisIsDemo} safetyFirst={selectedScenario==="amit"} foodSafety={selectedScenario==="imran"} />
+                <DiagnosisResult result={diagnosis} loading={diagnosisLoading} error={diagnosisError} hasSubmitted={diagnosisSubmitted} warnings={diagnosisWarnings} onRetry={(audioBlob || uploadedAudioFile) ? () => void analyseDiagnosis() : undefined} onSpeak={() => void speakDiagnosis()} onCopy={(value, label) => void copyDiagnosisText(value, label)} speechLoading={speechLoading} speechError={speechError} speechAudioUrl={speechAudioUrl} isDemo={diagnosisIsDemo} safetyFirst={selectedScenario==="amit"} foodSafety={selectedScenario==="imran"} />
                 {diagnosis && workshopTourStep === 8 && <div className="roleplay-result-actions"><span>Live diagnosis response - review before acting</span><button type="button" onClick={() => { setWorkshopTourStep(-1); continueToBilling(); }}>Continue {scenario.customer}'s job to billing <span></span></button></div>}
               </div>
 
