@@ -2,7 +2,7 @@
 
 FastAPI service for Ustaad AI, a voice-first diagnostic and billing co-pilot for AC mechanics and field technicians.
 
-This branch delivers the **media-validation and diagnosis pipeline (B1/B2)**. Billing extraction and bill confirmation remain a separate workstream and are intentionally not implemented here.
+The service provides the shared media-validation, diagnosis, speech-synthesis and billing workflows. Gemini supplies candidate extraction only; deterministic backend logic owns diagnosis grounding, bill arithmetic and confirmation.
 
 ## Capability status
 
@@ -15,8 +15,8 @@ This branch delivers the **media-validation and diagnosis pipeline (B1/B2)**. Bi
 | Verified knowledge grounding | Ready | Runtime admits only verified entries with an official manufacturer source |
 | Safety handling | Ready with conservative defaults | Deterministic warnings; draft translations are opt-in and disabled by default |
 | Speech synthesis | Implemented; provider validation ongoing | Dedicated Gemini TTS model; returns WAV |
-| Billing extraction | Not implemented | `POST /api/bill` returns a structured 503 response |
-| Bill confirmation | Not implemented | `POST /api/bill/confirm` returns a structured 503 response |
+| Billing extraction | Implemented | Shared validated WAV and Gemini transcription/structured extraction; always returns an editable draft with no total or receipt |
+| Bill confirmation | Implemented | Python `Decimal` arithmetic; unresolved mentions or missing prices withhold aggregate totals and WhatsApp text |
 
 ## Architecture and trust boundaries
 
@@ -36,8 +36,8 @@ All endpoints are served by the FastAPI application.
 | `GET` | `/health` | — | Service status and version |
 | `POST` | `/api/diagnose` | Multipart: `audio` (required WAV), `image` (optional JPEG), `lang` (optional: `hi`, `hinglish`, `en`) | Extracts transcript/code, validates and grounds diagnosis |
 | `POST` | `/api/tts` | JSON: `{ "text": "...", "lang": "hinglish" }` | Generates a WAV speech response using the configured Gemini TTS model |
-| `POST` | `/api/bill` | Multipart: `audio`, `lang`, optional `customer_name` | Validates audio, then returns 503 until billing extraction is integrated |
-| `POST` | `/api/bill/confirm` | JSON bill draft | Returns 503 until authoritative Decimal confirmation is integrated |
+| `POST` | `/api/bill` | Multipart: `audio`, `lang`, optional `customer_name` | Validates WAV, transcribes and extracts candidate items; never returns a final total or receipt |
+| `POST` | `/api/bill/confirm` | JSON bill draft and `unsupported_mentions` | Revalidates the draft, recalculates with `Decimal`, and creates a receipt only after every price and unresolved mention is cleared |
 
 Interactive API documentation is available at `/docs` when the service is running.
 
@@ -110,7 +110,7 @@ Copy `backend/.env.example` to `backend/.env` and configure:
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `GEMINI_API_KEY` | unset | Required for live diagnosis and TTS |
+| `GEMINI_API_KEY` | unset | Required for live diagnosis, billing extraction and TTS |
 | `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Structured audio/image interpretation model |
 | `GEMINI_TIMEOUT_SECONDS` | `45` | Bounded provider request budget (clamped by application) |
 | `GEMINI_TTS_MODEL` | `gemini-3.8-flash-lite-tts` | Dedicated speech-generation model |
@@ -130,6 +130,18 @@ For production, set secrets in the hosting provider's environment configuration.
 
 Uploads are read in bounded chunks. Invalid media is rejected before provider calls.
 
+## Frontend connectivity
+
+The Next.js API client uses one `NEXT_PUBLIC_API_BASE_URL` value for health, diagnosis, bill extraction, bill confirmation and speech synthesis. The default `http://localhost:8000` is for local development only.
+
+For a deployed frontend/backend pair:
+
+- Set the Vercel `NEXT_PUBLIC_API_BASE_URL` environment variable to the backend's public Render service origin (scheme and host only; do not append `/api`). This is a public build-time variable, so redeploy the frontend after changing it.
+- Set the Render `CORS_ORIGINS` environment variable to the exact Vercel site origin(s), including `https://` and excluding paths. Include preview origins only when they are intentionally supported.
+- Verify `GET /health` from the deployed frontend origin, then exercise `/api/diagnose`, `/api/bill`, `/api/bill/confirm` and `/api/tts`. Do not use wildcard CORS origins.
+
+The API client tests verify multipart field names, JSON confirmation payloads, error envelopes and the WAV response contract. The backend ASGI tests exercise the real routes with a fake Gemini provider, so they validate the request/response integration without sending customer audio to a live provider.
+
 ## Tests and CI
 
 From the repository root, install the development/test dependencies and run:
@@ -144,21 +156,22 @@ The GitHub Actions workflow runs the backend compilation and pytest suite on Pyt
 
 Ruff is not currently configured in this repository; CI does not claim a Ruff check. If linting is added later, it should be pinned/configured and run in the same workflow rather than treated as an informal local-only check.
 
-## Billing integration contract
+## Billing workflow and trust boundaries
 
-Billing is intentionally outside this branch. When the billing workstream is ready, it should reuse the shared provider and media boundary rather than create duplicate clients or validators:
+1. `POST /api/bill` validates the same PCM16 mono 16 kHz WAV format used by diagnosis, then uses the shared process-scoped Gemini provider to transcribe and extract candidate bill lines.
+2. Extraction is always a draft. It returns `total: null`, `total_complete: false`, and `whatsapp_text: null`, even when every candidate line has a spoken price. The technician must review and confirm.
+3. The model may propose item names, quantities, units, prices, and unsupported mentions. The backend revalidates every item against the frozen Pydantic schemas. The model never calculates totals or receipts.
+4. Python `Decimal` is authoritative for line totals and the aggregate total. Line amounts are rounded to paisa using `ROUND_HALF_UP`; each amount and the final bill are bounded at INR 1,000,000,000,000.
+5. Missing prices and unresolved mentions (including ambiguous items, possible duplicates, discounts, taxes/GST and extra charges) block the aggregate subtotal, total and WhatsApp receipt. The frontend must explicitly review and clear every mention; the backend enforces the rule independently.
+6. Duplicate-looking extracted lines are preserved rather than silently collapsed, and a review note is added. The technician can decide whether the repeated lines are intentional.
+7. Confirmation recalculates all amounts from the submitted item draft. Client-supplied totals, line totals and confirmation flags are rejected by the strict request schema.
+8. A WhatsApp-ready text is generated only after explicit confirmation with all prices present and no unresolved mentions. The API prepares text only; it does not send a WhatsApp message, create an invoice, record payment, or persist a bill.
 
-- `get_gemini_provider(request)` — process-scoped Gemini provider.
-- `validate_audio_upload(upload)` — shared server-side audio validation.
-- `provider.transcribe_audio(validated_audio, language)` — shared plain transcription.
-- `provider.generate_structured(contents, response_model)` — shared structured extraction.
-
-Billing confirmation must remain server-authoritative and use Python `Decimal`. Missing prices must require confirmation; totals and WhatsApp receipts must not be produced for incomplete bills. Those behaviours are not implemented by this branch.
+The billing service reuses `get_gemini_provider(request)`, `validate_audio_upload(upload)`, `provider.transcribe_audio(...)` and `provider.generate_structured(...)`. No second Gemini client, duplicate media validator, database, or persistent audio storage is introduced.
 
 ## Explicit MVP limitations
 
 - No authentication, database, persistent audio/image storage, Redis or background queue.
-- Billing extraction and confirmation are not implemented here.
 - TTS is implemented against Gemini but still requires broader human pronunciation, latency, reliability and cost evaluation against Sarvam.
 - The current verified knowledge base covers only the included LG and Samsung entries. Unsupported brands/codes must remain ungrounded.
 - Draft localized safety translations are not approved by default.
