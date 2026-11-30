@@ -78,44 +78,40 @@ These scenarios use fictional customer details and clearly labelled demo fixture
 | Knowledge | Verified, manufacturer-scoped entries | Grounding fault-code meanings and source references |
 | Hosting | Vercel + Render | Frontend and API deployment |
 
-</div>
-
 ### Request flow
 
 ```text
 Technician
-    |
-    v
+   |
+   v
 Next.js workspace
-    |  audio + optional JPEG
-    v
+   |  audio + optional JPEG
+   v
 FastAPI backend
-    |
-    +--> Validate media
-    |
-    +--> Gemini interpretation
-    |
-    +--> Validate extracted candidate
-    |
-    +--> Match verified knowledge base
-    |
-    +--> Apply deterministic safety rules
-    |
-    v
+   |
+   +--> Validate media
+   |
+   +--> Gemini interpretation
+   |
+   +--> Validate extracted candidate
+   |
+   +--> Match verified knowledge base
+   |
+   +--> Apply deterministic safety rules
+   |
+   v
 Structured diagnosis + source + safety guidance
-    |
-    v
+   |
+   v
 Frontend review and optional spoken summary
 
-Billing path:
-Frontend WAV capture -> backend transcription -> editable transcript
-  -> structured candidate extraction -> technician line/mention review
-  -> backend Decimal confirmation -> customer-copy PDF (print-to-save)
+Billing:
+WAV capture -> backend transcription -> editable transcript
+  -> structured candidate extraction -> technician review
+  -> backend Decimal confirmation -> customer-copy PDF
 ```
 
-The model interprets the input; it is not the authority for fault-code facts, citations, safety policy or bill arithmetic. The backend and application logic enforce those boundaries.
-
----
+Gemini interprets the input; it is not the authority for fault-code facts, citations, safety policy or bill arithmetic. Backend and application logic enforce those boundaries.
 
 ## Repository layout
 
@@ -123,59 +119,44 @@ The model interprets the input; it is not the authority for fault-code facts, ci
 Ustaad-AI/
 ├── frontend/                 # Next.js application
 │   ├── src/app/              # Landing page and workspace
-│   ├── src/lib/api/          # API client, contracts and demo fixtures
-│   └── scripts/              # Frontend regression tests
+│   ├── src/lib/api/          # API client and TypeScript contracts
+│   └── scripts/              # Frontend regression checks
 ├── backend/                  # FastAPI service
-│   ├── app/                  # API, validation and diagnosis logic
+│   ├── app/                  # API, providers, validation and services
 │   ├── data/                 # Knowledge and safety datasets
 │   └── tests/                # Backend tests
+├── docs/                     # Setup, API, troubleshooting and product docs
 ├── source-pack/              # Reference material and source datasets
-├── docs/                     # Project and audit documentation
-└── Ustaad_AI_Dual_Execution_Plan.md
+├── docker-compose.yml
+└── CONTRIBUTING.md
 ```
 
----
+## Run locally
 
-## Run with Docker Compose
+For the full native setup, environment configuration and Docker instructions, see the [Local Development Guide](./docs/LOCAL_DEVELOPMENT.md).
 
-The recommended quick start runs the Next.js frontend and FastAPI backend together.
+Quick start (PowerShell):
 
-### Prerequisites
-
-- Docker Desktop (Windows/macOS) or Docker Engine with the Docker Compose plugin
-- A Gemini API key for live diagnosis and TTS (the demo UI can start without one)
-
-### 1. Configure the backend
-
-```bash
-cp backend/.env.example backend/.env
+```powershell
+# Backend: from repository root
+py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r backend\requirements-dev.txt
+Copy-Item backend\.env.example backend\.env
+# Add GEMINI_API_KEY to backend/.env
+uvicorn app.main:app --app-dir backend --env-file backend/.env --reload --host 127.0.0.1 --port 8000
 ```
 
-Add your `GEMINI_API_KEY` to `backend/.env`. Keep this file private; it is excluded from the Docker build context and Git.
+In a second terminal:
 
-### 2. Build and start both services
-
-```bash
-docker compose up --build
+```powershell
+Set-Location frontend
+npm ci
+# Optional: create .env.local with NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8000
+npm run dev
 ```
 
-Open the application at [http://localhost:3000](http://localhost:3000). The backend is available at [http://localhost:8000](http://localhost:8000), with interactive API docs at [http://localhost:8000/docs](http://localhost:8000/docs).
-
-Compose waits for the backend health check before starting the frontend. The browser-facing API URL defaults to `http://localhost:8000`; if you change the host or port, set `NEXT_PUBLIC_API_BASE_URL` before rebuilding the frontend image.
-
-Useful commands:
-
-```bash
-docker compose ps
-docker compose logs -f backend frontend
-docker compose down
-```
-
-### Run without Docker
-
-If you prefer a native development environment, see [backend setup](./backend/README.md) and install the frontend dependencies with `npm ci` inside `frontend/`. Set `NEXT_PUBLIC_API_BASE_URL=http://localhost:8000` in `frontend/.env.local` when needed.
-
----
+Open http://localhost:3000. The API and interactive docs are at http://127.0.0.1:8000 and http://127.0.0.1:8000/docs.
 
 ## Tests
 
@@ -188,29 +169,41 @@ npx tsc --noEmit
 npm run build
 ```
 
-Run backend tests from the repository root:
+Run backend checks from the repository root with the virtual environment active:
 
 ```bash
-python -m compileall -q backend\app backend\tests
-python -m pytest -q backend\tests
+python -m compileall -q backend/app backend/tests
+python -m pytest -q backend/tests
 ```
 
----
+The automated backend tests mock provider responses. They validate application behaviour without proving live Gemini availability.
 
-## Current scope and limitations
+## Deployment
 
-- Live diagnosis and TTS use the connected backend service.
-- Diagnosis grounding is limited to entries that pass the backend's verification rules. Unsupported equipment or codes must remain ungrounded.
+- Frontend: [Vercel production](https://ustaad-ai-dun.vercel.app/)
+- Backend: [Render API](https://ustaad-ai-api.onrender.com/)
+- Health check: [API health](https://ustaad-ai-api.onrender.com/health)
+
+Production configuration is maintained by the project owner. The browser-facing Vercel variable is `NEXT_PUBLIC_API_BASE_URL`; Render's `CORS_ORIGINS` must contain the exact allowed frontend origins (scheme + host, no path). See the [Troubleshooting Guide](./docs/TROUBLESHOOTING.md#cors-errors) before diagnosing a browser CORS failure.
+
+## Documentation
+
+- [Local Development Guide](./docs/LOCAL_DEVELOPMENT.md)
+- [API Reference](./docs/API_REFERENCE.md)
+- [Troubleshooting](./docs/TROUBLESHOOTING.md)
+- [Backend architecture and setup](./backend/README.md)
+- [Judge Demo Runbook](./docs/JUDGE_DEMO_RUNBOOK.md)
+- [Frontend audit](./docs/FRONTEND_AUDIT.md)
+- [Contributing Guide](./CONTRIBUTING.md)
+
+## Scope and limitations
+
+- Diagnosis grounding is limited to entries that pass backend verification rules. Unsupported equipment or codes must remain ungrounded.
+- The current verified knowledge base has limited manufacturer and fault-code coverage; it is not a universal repair database.
 - Hindi/Hinglish speech quality can vary by model and input; generated audio should be reviewed before relying on it.
-- The three workshop narratives contain fictional customers and scenario data for demonstration.
-- The live billing backend is integrated. Prepared workshop roleplays use clearly labelled illustrative items but send them through real backend confirmation; their PDFs are marked DEMO ONLY and are not invoices or payment records.
+- The workshop narratives contain fictional customers and scenario data for demonstration.
 - The product is a prototype and does not replace qualified technical judgement, manufacturer documentation or applicable safety procedures.
-
-## Project documentation
-
-- [Dual execution plan](./Ustaad_AI_Dual_Execution_Plan.md)
-- [Backend setup and API notes](./backend/README.md)
-- [Source pack](./source-pack/)
+- No authentication, database-backed bill history, persistent media storage or WhatsApp delivery integration is included in this MVP.
 
 ---
 
