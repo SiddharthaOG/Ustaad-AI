@@ -386,6 +386,29 @@ body{background:var(--deck-paper);color:var(--deck-ink)}
 }
 
 
+/* Motion-blur ambient field inspired by editorial parallax showcases.
+   CSS-only drift + a pointer-following light keeps the effect lightweight. */
+.hero-section{--pointer-x:50%;--pointer-y:46%;}
+.hero-inner,.hero-bottomline{position:relative;z-index:1}
+.hero-motion-field{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none;contain:paint}
+.hero-motion-ribbon{position:absolute;display:block;width:min(76vw,980px);height:clamp(28px,5vw,68px);border-radius:999px;filter:blur(24px);opacity:.34;transform:rotate(-22deg);will-change:transform}
+.ribbon-one{top:18%;left:34%;background:linear-gradient(90deg,transparent,rgba(245,163,19,.52),rgba(245,163,19,.08),transparent);animation:motionRibbonOne 19s ease-in-out infinite alternate}
+.ribbon-two{top:53%;left:-16%;height:clamp(22px,3vw,44px);background:linear-gradient(90deg,transparent,rgba(65,177,132,.42),rgba(65,177,132,.06),transparent);animation:motionRibbonTwo 24s ease-in-out infinite alternate}
+.ribbon-three{right:-22%;bottom:9%;width:min(64vw,780px);height:clamp(24px,4vw,54px);background:linear-gradient(90deg,transparent,rgba(220,230,238,.22),rgba(245,163,19,.18),transparent);animation:motionRibbonThree 22s ease-in-out infinite alternate}
+.hero-cursor-glow{position:absolute;left:var(--pointer-x);top:var(--pointer-y);width:min(52vw,640px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,rgba(245,163,19,.13),rgba(44,163,101,.055) 34%,transparent 70%);filter:blur(18px);transform:translate(-50%,-50%);opacity:.85;transition:left .18s ease-out,top .18s ease-out;will-change:left,top}
+@keyframes motionRibbonOne{0%{transform:translate3d(-7%, -12%,0) rotate(-22deg) scaleX(.82)}100%{transform:translate3d(13%, 22%,0) rotate(-14deg) scaleX(1.08)}}
+@keyframes motionRibbonTwo{0%{transform:translate3d(-4%, 12%,0) rotate(-18deg) scaleX(1.05)}100%{transform:translate3d(18%, -16%,0) rotate(-27deg) scaleX(.78)}}
+@keyframes motionRibbonThree{0%{transform:translate3d(9%, 6%,0) rotate(-24deg) scaleX(.86)}100%{transform:translate3d(-12%, -18%,0) rotate(-16deg) scaleX(1.12)}}
+@media(hover:hover) and (pointer:fine){
+  .hero-float-card{pointer-events:auto;cursor:default;transition:filter .24s ease,box-shadow .24s ease}
+  .hero-float-diagnosis:hover{transform:translateZ(88px) rotate(-4deg) scale(1.045);filter:brightness(1.12);box-shadow:0 24px 54px rgba(0,0,0,.34),inset 0 1px rgba(255,255,255,.14)}
+  .hero-float-bill:hover{transform:translateZ(108px) rotate(3deg) scale(1.045);filter:brightness(1.12);box-shadow:0 24px 54px rgba(0,0,0,.34),inset 0 1px rgba(255,255,255,.14)}
+  .hero-actions .button,.nav-cta,.workflow-card,.problem-card,.principle-card{will-change:transform}
+  .hero-actions .button:hover{transform:translateY(-4px) scale(1.025)}
+}
+@media(max-width:800px){.hero-motion-ribbon{filter:blur(20px);opacity:.25}.hero-cursor-glow{display:none}}
+@media(prefers-reduced-motion:reduce){.hero-motion-ribbon{animation:none!important}.hero-cursor-glow{transition:none!important;display:none}}
+
 /* 2.5D workshop layer: depth comes from overlapping surfaces, not heavy 3D. */
 .hero-visual{transform-style:preserve-3d;isolation:isolate}
 .phone-frame{filter:drop-shadow(0 30px 38px rgba(0,0,0,.2));}

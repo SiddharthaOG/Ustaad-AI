@@ -39,6 +39,13 @@ export default function Home() {
     setTilt({ x: ((event.clientY - r.top) / r.height - .5) * -9, y: ((event.clientX - r.left) / r.width - .5) * 10 });
   };
 
+  const moveHeroPointer = (event: React.PointerEvent<HTMLElement>) => {
+    if (event.pointerType === "touch") return;
+    const bounds = event.currentTarget.getBoundingClientRect();
+    event.currentTarget.style.setProperty("--pointer-x", `${event.clientX - bounds.left}px`);
+    event.currentTarget.style.setProperty("--pointer-y", `${event.clientY - bounds.top}px`);
+  };
+
   return (
     <main className="landing-page" id="top">
       <header className="site-header"><div className="nav-wrap">
@@ -51,8 +58,9 @@ export default function Home() {
         <Link className="nav-cta" href="/workspace">Try Ustaad <span>↗</span></Link>
       </div></header>
 
-      <section className="hero-section" id="overview">
+      <section className="hero-section" id="overview" onPointerMove={moveHeroPointer}>
         <div className="hero-grid-texture" aria-hidden="true" /><div className="hero-glow hero-glow-one" aria-hidden="true" /><div className="hero-glow hero-glow-two" aria-hidden="true" />
+        <div className="hero-motion-field" aria-hidden="true"><span className="hero-motion-ribbon ribbon-one" /><span className="hero-motion-ribbon ribbon-two" /><span className="hero-motion-ribbon ribbon-three" /><span className="hero-cursor-glow" /></div>
         <div className="hero-inner">
           <div className="hero-copy">
             <div className="eyebrow eyebrow-amber"><span className="eyebrow-line" /> YOUR WORKSHOP, WITH A VOICE <span className="eyebrow-dot">✳</span></div>

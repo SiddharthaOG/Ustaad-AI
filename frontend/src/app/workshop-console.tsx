@@ -74,14 +74,19 @@ export function WorkshopConsole() {
     }
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = "en-IN";
+    utterance.lang = language;
+    const voices = window.speechSynthesis.getVoices();
+    const locale = language.toLowerCase();
+    const matchingVoice = voices.find((voice) => voice.lang.toLowerCase() === locale)
+      ?? voices.find((voice) => voice.lang.toLowerCase().startsWith(locale.split("-")[0]));
+    if (matchingVoice) utterance.voice = matchingVoice;
     utterance.rate = 0.96;
     utterance.pitch = 0.94;
     utterance.onstart = () => setStatus("speaking");
     utterance.onend = () => setStatus("ready");
     utterance.onerror = () => setStatus("ready");
     window.speechSynthesis.speak(utterance);
-  }, [voiceReplies]);
+  }, [language, voiceReplies]);
 
   const reply = useCallback((text: string) => {
     setMessages((current) => [...current, { id: ++messageId.current, role: "ustaad" as const, text }].slice(-40));

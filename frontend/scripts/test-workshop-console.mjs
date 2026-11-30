@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { resolveWorkshopIntent } from "../src/lib/assistant/command-router.mjs";
 import { buildDiagnosisBillingContext } from "../src/lib/assistant/diagnosis-billing-context.mjs";
 
@@ -31,3 +33,15 @@ assert.match(ungroundedNotes, /NOT VERIFIED/);
 assert.doesNotMatch(ungroundedNotes, /Possible capacitor failure/);
 assert.equal(buildDiagnosisBillingContext(null), "");
 console.log("PASS diagnosis-to-billing context carries only observed facts and preserves unverified status");
+
+const consoleSource = readFileSync(fileURLToPath(new URL("../src/app/workshop-console.tsx", import.meta.url)), "utf8");
+assert.match(consoleSource, /utterance\.lang = language/);
+assert.match(consoleSource, /getVoices\(\)/);
+assert.match(consoleSource, /\[language, voiceReplies\]/);
+console.log("PASS Workshop Console speech output follows the selected Hindi/English locale");
+
+const landingCss = readFileSync(fileURLToPath(new URL("../src/app/landing.css", import.meta.url)), "utf8");
+assert.match(landingCss, /motionRibbonOne/);
+assert.match(landingCss, /hero-cursor-glow/);
+assert.match(landingCss, /prefers-reduced-motion:reduce/);
+console.log("PASS hero motion effects include pointer tracking and reduced-motion handling");
