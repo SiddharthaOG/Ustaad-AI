@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
-const slideIds = ["overview", "why-ustaad", "how-it-works", "workshop-story", "two-capabilities", "trust", "closing"];
+const slideIds = ["overview", "why-ustaad", "how-it-works", "workshop-story", "two-capabilities", "trust", "closing", "footer"];
 
 const steps = [
   { n: "01", title: "Tell Ustaad", copy: "Say what the machine is doing. No forms, no technical wording needed.", cue: "“The AC is running, but the room isn't cooling.”", icon: "◖" },
@@ -24,6 +24,7 @@ export default function Home() {
   const [guideStep, setGuideStep] = useState(0);
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
   const [activeSlide, setActiveSlide] = useState(0);
+  const [chaiBreak, setChaiBreak] = useState(false);
 
   const goToSlide = (index: number) => {
     const target = document.getElementById(slideIds[index]);
@@ -90,7 +91,7 @@ export default function Home() {
             <div className="eyebrow eyebrow-amber"><span className="eyebrow-line" /> YOUR WORKSHOP, WITH A VOICE <span className="eyebrow-dot">✳</span></div>
             <h1>Kaam bolo.<br /><span>Ustaad</span> sambhale.</h1>
             <p className="hero-description">A helpful voice companion for mechanics and field technicians. Talk through a fault, show what you see, and get a clearer next step.</p>
-            <div className="hero-voice-signature" aria-label="Speak naturally in Hindi, Hinglish or English"><span className="voice-orbit-copy">HINDI ? HINGLISH ? ENGLISH ? APNI BHASHA ? </span><span className="voice-signature-wave">{Array.from({length: 31}, (_, i) => <i key={i} />)}</span><span className="voice-signature-label">BAS BOLO. USTAAD SUN RAHA HAI.</span></div>
+            <div className="hero-voice-signature" aria-label="Speak naturally in Hindi, Hinglish or English"><span className="voice-orbit-copy">HINDI ? HINGLISH ? ENGLISH ? APNI BHASHA </span><span className="voice-signature-wave">{Array.from({length: 31}, (_, i) => <i key={i} />)}</span><span className="voice-signature-label">BAS BOLO. USTAAD SUN RAHA HAI.</span></div>
             <div className="hero-actions"><Link className="button button-amber" href="/workspace">Come on in <span>↗</span></Link><button className="button button-ghost" onClick={() => { setGuideStep(0); setGuideOpen(true); }}><span className="play-icon">▶</span> Take a quick tour</button></div>
             <div className="hero-proof"><span className="proof-dot" /> Speak naturally <i /> Hindi & Hinglish <i /> You stay in control</div>
           </div>
@@ -115,6 +116,7 @@ export default function Home() {
             <div className="visual-caption">MADE FOR THE WORKSHOP FLOOR <span>✳</span></div>
           </div>
         </div>
+        <div className="hero-ambient-wave" aria-label="An animated soundwave representing voice-first assistance">{Array.from({length: 121}, (_, i) => <i key={i} style={{"--wave": `${Math.max(5, (Math.sin(i * .19) * .5 + .5) * (Math.sin(i * .047 + .8) * .5 + .5) * 100)}%`, "--delay": `${(i % 19) * -0.08}s`} as React.CSSProperties} />)}<span>VOICE IS THE INTERFACE</span></div>
         <div className="hero-bottomline"><span>USTAAD AI <b>·</b> YOUR WORKSHOP COMPANION</span><span>BUILT AROUND THE WAY YOU WORK</span></div>
       </section>
 
@@ -133,7 +135,7 @@ export default function Home() {
         <div className="section-kicker section-kicker-light" data-reveal><span>02</span> FOUR EASY MOVES <i /></div>
         <div className="section-heading-row section-heading-light" data-reveal><h2>From “what's wrong?”<br /><em>to “job done”.</em></h2><p>No complicated setup. Just a simple conversation that follows the work you already do.</p></div>
         <div className="workflow-track">{steps.map((step, i) => <article className="workflow-card" data-reveal key={step.n}>
-          <div className={`workflow-art art-${i}`}><span className="workflow-icon">{step.icon}</span><span className="workflow-orbit" /></div>
+          <div className={`workflow-art art-${i}`} aria-hidden="true">{i===0 ? <div className="art-voice"><span>LISTENING</span><div>{Array.from({length:25},(_,j)=><i key={j}/>)}</div><b>?AC is running, but not cooling.?</b></div> : i===1 ? <div className="art-device"><div className="device-screen"><small>INDOOR UNIT</small><strong>E<span>01</span></strong><i>ERROR CODE DETECTED</i></div><div className="device-slots"/></div> : i===2 ? <div className="art-checks"><span>USTAAD'S FINDINGS</span><b>Communication fault</b><i>? Evidence matched</i><i>! Verify before repair</i><i>01&nbsp; Check wiring connection</i></div> : <div className="art-invoice"><div><b>USTAAD</b><span>CUSTOMER COPY</span></div><strong>Service receipt</strong><i>Parts & materials</i><i>Inspection & fitting</i><hr/><b>? 960.00</b><small>PDF ? READY TO SAVE</small></div>}</div>
           <div className="workflow-meta"><span>{step.n}</span> {["TELL","SHOW","CHECK","BILL"][i]}</div><h3>{step.title}</h3><p>{step.copy}</p><small className="workflow-cue">{step.cue}</small>
         </article>)}</div>
         <div className="workflow-footnote"><span className="green-pulse" /> Start with a voice note. Add a photo only when it helps.</div>
@@ -186,7 +188,17 @@ export default function Home() {
         <div className="hero-actions"><Link className="button button-amber" href="/workspace">Open Ustaad <span>↗</span></Link><button className="button button-ghost" onClick={() => { setGuideStep(0); setGuideOpen(true); }}>Show me around</button></div>
         <div className="closing-signoff">Bolo. Dikhao. Samajho. Theek karo. <span>✳</span></div>
       </div></section>
-      <footer className="site-footer"><div className="footer-main"><Mark /><p>A little more help for the people<br />who keep things running.</p><Link href="/workspace">Open workspace ↗</Link></div><div className="footer-bottom"><span>© 2026 Ustaad AI</span><span>MADE FOR THE WORKSHOP FLOOR</span><a href="#top">Back to top ↑</a></div></footer>
+      <footer className="presentation-footer" id="footer">
+        <div className="footer-wave" aria-hidden="true">{Array.from({length: 121}, (_, i) => <i key={i} style={{"--bar": `${Math.max(7, (Math.sin(i * .27) * .5 + .5) * (Math.sin(i * .073 + 1.1) * .5 + .5) * 100)}%`, "--delay": `${(i % 17) * -0.11}s`} as React.CSSProperties} />)}</div>
+        <div className="footer-main">
+          <div className="footer-brand"><Mark /><p>A little more help for the people<br />who keep things running.</p></div>
+          <div className="footer-column"><b>EXPLORE</b><a href="#overview">The idea</a><a href="#how-it-works">How it works</a><a href="#trust">Trust & safety</a><Link href="/workspace">Open workspace ?</Link></div>
+          <div className="footer-column"><b>THE PROJECT</b><span>Team Axial</span><span>Scaler ? Wispr Flow Hackathon</span><span>Voice-first workshop companion</span></div>
+          <div className="footer-column footer-voice"><b>BUILT AROUND YOUR VOICE</b><p>Hindi, Hinglish and English.<br />Evidence before assumptions.<br />Your call, always.</p><button type="button" className="chai-egg" onClick={() => setChaiBreak(value => !value)} aria-expanded={chaiBreak}>? Take a chai break</button>{chaiBreak && <span className="chai-message" role="status">Chai garam hai. Kaam aaram se. ?</span>}</div>
+        </div>
+        <h2 className="footer-statement">Built for Bharat's<br /><em>workshop floors.</em></h2>
+        <div className="footer-bottom"><span>? 2026 Ustaad AI ? Team Axial</span><span>MADE FOR THE WORKSHOP FLOOR</span><a href="#top">Back to top ?</a></div>
+      </footer>
 
       <nav className="presentation-controls" aria-label="Presentation navigation"><div className="presentation-progress">{slideIds.map((id, index) => <button key={id} className={activeSlide === index ? "active" : ""} aria-label={`Go to section ${index + 1}`} aria-current={activeSlide === index ? "step" : undefined} onClick={() => goToSlide(index)}><span>{String(index + 1).padStart(2, "0")}</span></button>)}</div><div className="presentation-arrows"><button aria-label="Previous section" disabled={activeSlide === 0} onClick={() => goToSlide(Math.max(0, activeSlide - 1))}>?</button><button aria-label="Next section" disabled={activeSlide === slideIds.length - 1} onClick={() => goToSlide(Math.min(slideIds.length - 1, activeSlide + 1))}>?</button></div></nav>
 
