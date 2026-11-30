@@ -37,9 +37,8 @@ export function WorkshopConsole() {
   const [voiceReplies, setVoiceReplies] = useState(true);
   const [status, setStatus] = useState<ConsoleStatus>("ready");
   const [interim, setInterim] = useState("");
-  const [messages, setMessages] = useState<Message[]>([
-    { id: 1, role: "ustaad", text: "Namaste. How can I help?" },
-  ]);
+  const [messages, setMessages] = useState<Message[]>([]);
+  const [welcomeMode, setWelcomeMode] = useState<"choose" | "speak" | "write">("choose");
   const recognition = useRef<SpeechRecognitionLike | null>(null);
   const messageId = useRef(1);
   const messageEnd = useRef<HTMLDivElement>(null);
@@ -227,6 +226,7 @@ export function WorkshopConsole() {
           <div><span className={`terminal-live terminal-state-${status}`}><i/> {statusLabel[status]}</span><h3>Workshop Console</h3></div>
           <button onClick={() => { recognition.current?.stop(); window.speechSynthesis?.cancel(); setStatus("ready"); setOpen(false); }} aria-label="Close console">×</button>
         </div>
+        {messages.length === 0 && <div className="console-welcome"><span className="console-welcome-kicker">YOUR WORKSHOP ASSISTANT</span><h4>How would you like to start?</h4><p>Ask anything, or tell me what is happening.</p><div className="console-start-actions"><button type="button" className={welcomeMode === "speak" ? "selected" : ""} onClick={() => { setWelcomeMode("speak"); startListening(); }}><span>&#9684;))</span><b>Speak</b><small>Hindi &middot; Hinglish &middot; English</small></button><button type="button" className={welcomeMode === "write" ? "selected" : ""} onClick={() => { setWelcomeMode("write"); document.getElementById("ustaad-console-input")?.focus(); }}><span>&#9998;</span><b>Write</b><small>Type your question</small></button></div><button type="button" className="console-suggestion" onClick={() => runCommand("What can you do?")}>Try asking: <strong>&ldquo;What can you do?&rdquo;</strong> <span>&rarr;</span></button></div>}
         <div className="terminal-messages" aria-live="polite" aria-relevant="additions text">
           {messages.map((message) => <div className={`terminal-message ${message.role === "you" ? "you" : "ustaad"}`} key={message.id}><span>{message.role === "you" ? "YOU" : "USTAAD"}</span><p>{message.text}</p></div>)}
           {interim && <div className="terminal-message you is-interim"><span>HEARING</span><p>{interim}</p></div>}
@@ -237,7 +237,7 @@ export function WorkshopConsole() {
           <div><button onClick={() => runCommand("Open diagnosis")}>Diagnose</button><button onClick={() => runCommand("Take me to billing")}>Billing</button></div>
         </div>
         <form className="terminal-input" onSubmit={(event) => { event.preventDefault(); runCommand(input); }}>
-          <input value={input} onChange={(event) => setInput(event.target.value)} placeholder="Tell me what you need..." aria-label="Type a command for Ustaad" />
+          <input id="ustaad-console-input" value={input} onChange={(event) => { setInput(event.target.value); if (event.target.value) setWelcomeMode("write"); }} placeholder="Ask Ustaad anything..." aria-label="Type a command for Ustaad" />
           <button type="button" className={status === "listening" ? "listening" : ""} onClick={startListening} aria-label={status === "listening" ? "Stop listening" : "Speak to Ustaad"}>{status === "listening" ? "■" : "🎙"}</button>
           <button type="submit" aria-label="Send message" disabled={!input.trim()}>↗</button>
         </form>
