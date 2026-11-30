@@ -38,25 +38,15 @@ export function WorkshopConsole() {
   const [status, setStatus] = useState<ConsoleStatus>("ready");
   const [interim, setInterim] = useState("");
   const [messages, setMessages] = useState<Message[]>([
-    { id: 1, role: "ustaad", text: "Namaste. Main yahin hoon. Tell me what you need, and we'll take it one step at a time." },
+    { id: 1, role: "ustaad", text: "Namaste. How can I help?" },
   ]);
   const recognition = useRef<SpeechRecognitionLike | null>(null);
   const messageId = useRef(1);
   const messageEnd = useRef<HTMLDivElement>(null);
-  const lastPath = useRef(pathname);
 
   useEffect(() => {
     messageEnd.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages, interim, open]);
-
-  useEffect(() => {
-    if (lastPath.current !== pathname) {
-      lastPath.current = pathname;
-      if (pathname === "/workspace") {
-        setMessages((current) => [...current, { id: ++messageId.current, role: "ustaad" as const, text: "We're in the workshop now. I can guide you through diagnosis or billing. Your review stays in control." }]);
-      }
-    }
-  }, [pathname]);
 
   useEffect(() => {
     if (!open) return;
@@ -176,7 +166,7 @@ export function WorkshopConsole() {
       return;
     }
     reply("I didn't quite get that. Try: open diagnosis, take me to billing, what's next, explain this result, or what can you do?");
-  }, [navigateMode, reply, router, visibleContext]);
+  }, [navigateMode, pathname, reply, router, setWorkspaceMode, visibleContext]);
 
   const startListening = () => {
     if (status === "listening") {
@@ -215,24 +205,23 @@ export function WorkshopConsole() {
   };
 
   const statusLabel: Record<ConsoleStatus, string> = {
-    ready: "READY WHEN YOU ARE",
-    listening: "LISTENING TO YOU",
-    processing: "WORKING THAT OUT",
-    speaking: "USTAAD IS SPEAKING",
+    ready: "READY",
+    listening: "LISTENING",
+    processing: "THINKING",
+    speaking: "SPEAKING",
   };
 
   return (
     <>
       <button className={`voice-launcher ${open ? "is-open" : ""}`} onClick={() => setOpen((value) => !value)} aria-expanded={open} aria-controls="ustaad-workshop-console" aria-label={open ? "Close Workshop Console" : "Open Workshop Console"}>
         <span className={`launcher-wave ${status === "listening" ? "is-listening" : ""}`}><i/><i/><i/><i/></span>
-        <span>{open ? "Close console" : "Talk to Ustaad"}</span><b>{open ? "Ã—" : "â†—"}</b>
+        <span>{open ? "Close console" : "Talk to Ustaad"}</span><b>{open ? "×" : "↗"}</b>
       </button>
       {open && <aside className="voice-terminal workshop-console" id="ustaad-workshop-console" aria-label="Ustaad Workshop Console">
         <div className="terminal-head">
-          <div><span className={`terminal-live terminal-state-${status}`}><i/> {statusLabel[status]}</span><h3>Workshop Console</h3><p>Bol. Main sun raha hoon.</p></div>
-          <button onClick={() => { recognition.current?.stop(); window.speechSynthesis?.cancel(); setStatus("ready"); setOpen(false); }} aria-label="Close console">Ã—</button>
+          <div><span className={`terminal-live terminal-state-${status}`}><i/> {statusLabel[status]}</span><h3>Workshop Console</h3></div>
+          <button onClick={() => { recognition.current?.stop(); window.speechSynthesis?.cancel(); setStatus("ready"); setOpen(false); }} aria-label="Close console">×</button>
         </div>
-        <div className="console-context"><span className="console-context-mark">u.</span><div><b>{pathname === "/workspace" ? "WORKSPACE CONNECTED" : "USTAAD AI"}</b><small>{pathname === "/workspace" ? "I can guide the page you're working on." : "Your workshop companion, wherever you are."}</small></div><span className="console-context-live" /></div>
         <div className="terminal-messages" aria-live="polite" aria-relevant="additions text">
           {messages.map((message) => <div className={`terminal-message ${message.role === "you" ? "you" : "ustaad"}`} key={message.id}><span>{message.role === "you" ? "YOU" : "USTAAD"}</span><p>{message.text}</p></div>)}
           {interim && <div className="terminal-message you is-interim"><span>HEARING</span><p>{interim}</p></div>}
@@ -240,15 +229,14 @@ export function WorkshopConsole() {
         </div>
         <div className="console-actions">
           <span>QUICK ACTIONS</span>
-          <div><button onClick={() => runCommand("Open diagnosis")}>01 Â· Diagnose</button><button onClick={() => runCommand("Take me to billing")}>02 Â· Billing</button><button onClick={() => runCommand("What is next?")}>What is next?</button></div>
+          <div><button onClick={() => runCommand("Open diagnosis")}>Diagnose</button><button onClick={() => runCommand("Take me to billing")}>Billing</button></div>
         </div>
         <form className="terminal-input" onSubmit={(event) => { event.preventDefault(); runCommand(input); }}>
           <input value={input} onChange={(event) => setInput(event.target.value)} placeholder="Tell me what you need..." aria-label="Type a command for Ustaad" />
-          <button type="button" className={status === "listening" ? "listening" : ""} onClick={startListening} aria-label={status === "listening" ? "Stop listening" : "Speak to Ustaad"}>{status === "listening" ? "â– " : "ðŸŽ™"}</button>
-          <button type="submit" aria-label="Send message" disabled={!input.trim()}>â†—</button>
+          <button type="button" className={status === "listening" ? "listening" : ""} onClick={startListening} aria-label={status === "listening" ? "Stop listening" : "Speak to Ustaad"}>{status === "listening" ? "■" : "🎙"}</button>
+          <button type="submit" aria-label="Send message" disabled={!input.trim()}>↗</button>
         </form>
         <div className="console-preferences"><label>Voice input language <select value={language} onChange={(event) => setLanguage(event.target.value as "hi-IN" | "en-IN")}><option value="hi-IN">Hindi / Hinglish</option><option value="en-IN">English</option></select></label><label className="console-voice-toggle"><input type="checkbox" checked={voiceReplies} onChange={(event) => { setVoiceReplies(event.target.checked); if (!event.target.checked) { window.speechSynthesis?.cancel(); setStatus("ready"); } }} /> Speak replies</label></div>
-        <small className="terminal-footnote">I can navigate and explain what is on screen. You approve every diagnosis and billing action.</small>
       </aside>}
     </>
   );
