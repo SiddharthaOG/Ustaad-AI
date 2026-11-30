@@ -14,53 +14,53 @@ Speak the problem. Understand the machine. Make the next decision with confidenc
 [![Vercel](https://img.shields.io/badge/Frontend-Vercel-000000?style=flat-square&logo=vercel)](https://vercel.com/)
 [![Render](https://img.shields.io/badge/Backend-Render-46E3B7?style=flat-square&logo=render)](https://render.com/)
 
-[**Open Ustaad AI**](https://ustaad-ai-siddharthaog.vercel.app/) · [Source code](https://github.com/SiddharthaOG/Ustaad-AI) · [Historical build plan](./Ustaad_AI_Dual_Execution_Plan.md)
+[**Open Ustaad AI**](https://ustaad-ai-dun.vercel.app/) · [Workspace](https://ustaad-ai-dun.vercel.app/workspace) · [Source code](https://github.com/SiddharthaOG/Ustaad-AI) · [API health](https://ustaad-ai-api.onrender.com/health)
 
 </div>
 
 ---
 
-## The idea
+## The problem
 
-A technician shouldn't have to stop working, navigate complicated software, or guess their way through a fault. Ustaad AI is designed around a more natural interaction: describe the problem in your own words, optionally show the equipment, and get a structured response that makes uncertainty visible.
+A technician often starts a job with incomplete information: a customer describes a symptom, the technician has to interpret it, and the customer needs to understand what happens next. That process can involve repeated questions, uncertain fault-code lookups and manual paperwork.
 
-The project focuses on two practical moments in a technician's workflow:
+Ustaad AI is designed around a more natural workflow: describe the problem in your own words, optionally show the equipment, and receive a structured response that makes evidence and uncertainty visible.
 
-- **Diagnosis:** understand a spoken fault description, identify relevant equipment information, and return only findings supported by the verified knowledge base.
-- **Job handoff and billing:** carry the service context into an editable bill workflow, where line items can be reviewed before anything is shared.
-
-## What you can explore
+## What Ustaad AI does
 
 ### Voice-first diagnosis
 
-- Record or upload a supported audio clip.
+- Record or upload a supported audio clip in Hindi, Hinglish or English.
 - Optionally attach an equipment photo.
 - Review the transcript and structured diagnosis.
-- See the source behind a grounded fault-code match.
+- See whether a fault-code match is grounded in the verified knowledge base.
+- Inspect the source behind a grounded match.
+- Receive safety guidance before repair/check steps.
 - Listen to a generated spoken summary where supported.
-- Receive safety guidance before repair steps.
-
-### Three guided workshop stories
-
-The prepared roleplay demonstrates how the same workflow responds to different situations:
-
-| Scenario | What it demonstrates |
-|---|---|
-| **Rajesh — air conditioner** | Equipment identification, CH67 extraction, manufacturer-scoped knowledge lookup and source display |
-| **Amit — unsafe DIY attempt** | Uncertainty handling, safety-first guidance and escalation instead of risky instructions |
-| **Imran — commercial refrigerator** | Equipment-specific intake, food-safety considerations and responsible escalation when the knowledge base cannot support a fault claim |
-
-The stories use sample customer details and clearly labelled demo fixtures. They are guided demonstrations, not real customer service records.
 
 ### Billing handoff
 
-The roleplay carries customer and job context into the billing workflow. Live jobs use backend transcription, editable line-item extraction, explicit mention review and authoritative Decimal confirmation. A customer-copy PDF is available only after the backend confirms every line. Guided stories use fictional, clearly labelled sample items; those items still pass through backend confirmation and their PDFs are marked **DEMO ONLY**. The PDF is not a GST invoice or proof of payment, and Ustaad does not send a WhatsApp message.
+- Transcribe a spoken job summary.
+- Extract candidate parts and labour into an editable draft.
+- Review ambiguous mentions and missing prices.
+- Confirm the bill through the backend's authoritative Decimal calculation.
+- Generate a customer-copy PDF only after complete confirmation.
 
----
+The PDF is generated in the browser from the backend-confirmed response. Ustaad does not send WhatsApp messages, record payments, persist bills or issue GST invoices.
+
+### Guided workshop stories
+
+The workspace includes three prepared stories to demonstrate different technician situations:
+
+| Scenario | What it demonstrates |
+|---|---|
+| **Rajesh — air conditioner** | Equipment identification, code extraction, manufacturer-scoped knowledge lookup and source display |
+| **Amit — unsafe DIY attempt** | Uncertainty handling, safety-first guidance and escalation rather than risky instructions |
+| **Imran — commercial refrigerator** | Equipment-specific intake, food-safety considerations and responsible escalation when the knowledge base cannot support a fault claim |
+
+These scenarios use fictional customer details and clearly labelled demo fixtures. They are guided demonstrations, not real service records. Demo billing items still pass through backend confirmation, and their PDFs are marked **DEMO ONLY**.
 
 ## Product principles
-
-Ustaad is intended to assist a technician, not replace their judgement.
 
 1. **Ground facts, don't invent them.** A fault meaning or source is shown as verified only when it matches an approved knowledge-base entry.
 2. **Safety before troubleshooting.** Deterministic safety guidance takes priority over repair instructions.
@@ -68,11 +68,7 @@ Ustaad is intended to assist a technician, not replace their judgement.
 4. **Keep the human in control.** Technicians review findings and bill details before acting or sharing.
 5. **Treat media carefully.** Audio and image uploads are validated and processed in memory; the backend is not designed to persist them.
 
----
-
 ## Architecture
-
-<div align="center">
 
 | Layer | Technology | Responsibility |
 |---|---|---|
