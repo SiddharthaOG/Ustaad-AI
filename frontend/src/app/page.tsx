@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 
+const slideIds = ["overview", "why-ustaad", "how-it-works", "workshop-story", "two-capabilities", "trust", "closing"];
+
 const steps = [
   { n: "01", title: "Tell Ustaad", copy: "Say what the machine is doing. No forms, no technical wording needed.", cue: "“The AC is running, but the room isn't cooling.”", icon: "◖" },
   { n: "02", title: "Show what you see", copy: "Add a photo of the display, component or wiring when it helps.", cue: "A photo gives Ustaad more context.", icon: "▧" },
@@ -21,6 +23,28 @@ export default function Home() {
   const [guideOpen, setGuideOpen] = useState(false);
   const [guideStep, setGuideStep] = useState(0);
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
+  const [activeSlide, setActiveSlide] = useState(0);
+
+  const goToSlide = (index: number) => {
+    const target = document.getElementById(slideIds[index]);
+    target?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+  };
+
+  useEffect(() => {
+    const sections = slideIds.map(id => document.getElementById(id)).filter((node): node is HTMLElement => Boolean(node));
+    const observer = new IntersectionObserver(entries => {
+      const visible = entries.filter(entry => entry.isIntersecting).sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+      if (visible) setActiveSlide(Math.max(0, slideIds.indexOf(visible.target.id)));
+    }, { threshold: [0.25, 0.45, 0.65] });
+    sections.forEach(section => observer.observe(section));
+    const onKey = (event: KeyboardEvent) => {
+      if (guideOpen || event.altKey || event.ctrlKey || event.metaKey || ["INPUT", "TEXTAREA", "SELECT"].includes((event.target as HTMLElement)?.tagName)) return;
+      if (event.key === "ArrowDown" || event.key === "PageDown") { event.preventDefault(); goToSlide(Math.min(slideIds.length - 1, activeSlide + 1)); }
+      if (event.key === "ArrowUp" || event.key === "PageUp") { event.preventDefault(); goToSlide(Math.max(0, activeSlide - 1)); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => { observer.disconnect(); window.removeEventListener("keydown", onKey); };
+  }, [activeSlide, guideOpen]);
 
   useEffect(() => {
     const nodes = document.querySelectorAll<HTMLElement>("[data-reveal]");
@@ -66,6 +90,7 @@ export default function Home() {
             <div className="eyebrow eyebrow-amber"><span className="eyebrow-line" /> YOUR WORKSHOP, WITH A VOICE <span className="eyebrow-dot">✳</span></div>
             <h1>Kaam bolo.<br /><span>Ustaad</span> sambhale.</h1>
             <p className="hero-description">A helpful voice companion for mechanics and field technicians. Talk through a fault, show what you see, and get a clearer next step.</p>
+            <div className="hero-voice-signature" aria-label="Speak naturally in Hindi, Hinglish or English"><span className="voice-orbit-copy">HINDI ? HINGLISH ? ENGLISH ? APNI BHASHA ? </span><span className="voice-signature-wave">{Array.from({length: 31}, (_, i) => <i key={i} />)}</span><span className="voice-signature-label">BAS BOLO. USTAAD SUN RAHA HAI.</span></div>
             <div className="hero-actions"><Link className="button button-amber" href="/workspace">Come on in <span>↗</span></Link><button className="button button-ghost" onClick={() => { setGuideStep(0); setGuideOpen(true); }}><span className="play-icon">▶</span> Take a quick tour</button></div>
             <div className="hero-proof"><span className="proof-dot" /> Speak naturally <i /> Hindi & Hinglish <i /> You stay in control</div>
           </div>
@@ -114,7 +139,7 @@ export default function Home() {
         <div className="workflow-footnote"><span className="green-pulse" /> Start with a voice note. Add a photo only when it helps.</div>
       </div></section>
 
-      <section className="roleplay-invite-section">
+      <section className="roleplay-invite-section" id="workshop-story">
         <div className="roleplay-invite-inner" data-reveal>
           <div className="roleplay-invite-copy">
             <div className="section-kicker"><span>03</span> YOUR TURN AT THE WORKSHOP <i /></div>
@@ -134,7 +159,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="two-flows-section section-pad"><div className="section-container">
+      <section className="two-flows-section section-pad" id="two-capabilities"><div className="section-container">
         <div className="section-kicker" data-reveal><span>04</span> TWO THINGS, DONE BETTER <i /></div>
         <div className="section-heading-row" data-reveal><h2>Help with the fix.<br /><em>Help with the bill.</em></h2><p>Ustaad keeps the focus on the two moments where a little support can make the working day easier.</p></div>
         <div className="flows-grid">
@@ -155,13 +180,15 @@ export default function Home() {
         </div>
       </div></section>
 
-      <section className="closing-section"><div className="closing-texture" /><div className="closing-inner" data-reveal>
+      <section className="closing-section" id="closing"><div className="closing-texture" /><div className="closing-inner" data-reveal>
         <div className="section-kicker section-kicker-light"><span>06</span> READY WHEN YOU ARE <i /></div>
         <h2>Chalo, kaam<br />shuru karein?</h2><p>Tell Ustaad what's happening. We'll take it one step at a time.</p>
         <div className="hero-actions"><Link className="button button-amber" href="/workspace">Open Ustaad <span>↗</span></Link><button className="button button-ghost" onClick={() => { setGuideStep(0); setGuideOpen(true); }}>Show me around</button></div>
         <div className="closing-signoff">Bolo. Dikhao. Samajho. Theek karo. <span>✳</span></div>
       </div></section>
       <footer className="site-footer"><div className="footer-main"><Mark /><p>A little more help for the people<br />who keep things running.</p><Link href="/workspace">Open workspace ↗</Link></div><div className="footer-bottom"><span>© 2026 Ustaad AI</span><span>MADE FOR THE WORKSHOP FLOOR</span><a href="#top">Back to top ↑</a></div></footer>
+
+      <nav className="presentation-controls" aria-label="Presentation navigation"><div className="presentation-progress">{slideIds.map((id, index) => <button key={id} className={activeSlide === index ? "active" : ""} aria-label={`Go to section ${index + 1}`} aria-current={activeSlide === index ? "step" : undefined} onClick={() => goToSlide(index)}><span>{String(index + 1).padStart(2, "0")}</span></button>)}</div><div className="presentation-arrows"><button aria-label="Previous section" disabled={activeSlide === 0} onClick={() => goToSlide(Math.max(0, activeSlide - 1))}>?</button><button aria-label="Next section" disabled={activeSlide === slideIds.length - 1} onClick={() => goToSlide(Math.min(slideIds.length - 1, activeSlide + 1))}>?</button></div></nav>
 
       {guideOpen && <div className="guide-backdrop" role="presentation" onMouseDown={e => { if (e.target === e.currentTarget) setGuideOpen(false); }}>
         <section className="guide-modal" role="dialog" aria-modal="true" aria-labelledby="guide-title">
