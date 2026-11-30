@@ -60,6 +60,7 @@ app.add_middleware(
         "https://ustaad-lqldnkvam-siddharthaog.vercel.app",
         "https://ustaad-ai-git-main-siddharthaog.vercel.app",
         "https://ustaad-5alz4mco4-siddharthaog.vercel.app",
+        "https://ustaad-ji79jzs7h-siddharthaog.vercel.app",
         "https://ustaad-ai-git-feat-pdf-service-receipts-siddharthaog.vercel.app",
     ],
     allow_credentials=False,
