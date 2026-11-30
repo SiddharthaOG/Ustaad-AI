@@ -13,7 +13,8 @@
     "test:billing": "node scripts/test-billing-demo.mjs",
     "test:api": "node scripts/test-api-client.mjs",
     "test:tts": "node scripts/test-tts-ui.mjs",
-    "test": "npm run test:audio && npm run test:media && npm run test:diagnosis && npm run test:billing && npm run test:api && npm run test:tts"
+    "test:assistant": "node scripts/test-workshop-console.mjs",
+    "test": "npm run test:audio && npm run test:media && npm run test:diagnosis && npm run test:billing && npm run test:api && npm run test:tts && npm run test:assistant"
   },
   "dependencies": {
     "next": "16.4.6",

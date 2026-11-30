@@ -66,3 +66,12 @@ The workspace at `/workspace` must share the same palette, typography and compon
 ## Product truth
 
 The landing page must not imply unsupported capabilities. The MVP focuses on Hindi/Hinglish voice diagnosis, optional photo input, verified fault-code grounding, spoken guidance with safety first, voice billing with editable line items, confirmed customer-copy PDF output and an installable PWA. Other languages, persistent bill history and offline mode remain roadmap items until implemented.
+
+
+## 2.5D depth and Workshop Console
+
+- Use layered CSS surfaces, perspective, restrained parallax and floating workflow panels to create depth without a WebGL dependency.
+- Keep depth decorative: it must never obscure the primary CTA, diagnosis evidence or billing controls.
+- Disable or simplify motion under `prefers-reduced-motion`; keep mobile interactions touch-friendly.
+- The Workshop Console is mounted at the root layout so it persists across routes. Its command intents live in `frontend/src/lib/assistant/command-router.ts`; application state is shared through `WorkshopProvider`.
+- The console can navigate and explain visible, grounded application state. It must not invent diagnosis details, generate bill prices, submit invoices or share receipts. Diagnosis context may be copied into editable billing notes, with unverified status preserved.

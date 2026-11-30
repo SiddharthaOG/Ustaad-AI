@@ -67,7 +67,7 @@ export function BillingWorkflow({ active, initialCustomer = "", initialJobDescri
   const [uploadedUrl, setUploadedUrl] = useState("");
   const [fileError, setFileError] = useState("");
   const [customer, setCustomer] = useState("");
-  const [jobDescription, setJobDescription] = useState("");
+  const [jobDescription, setJobDescription] = useState(initialJobDescription);
   const [language, setLanguage] = useState<"hi" | "en">("hi");
   const [liveTextEnabled, setLiveTextEnabled] = useState(false);
   const [items, setItems] = useState<EditableBillItem[]>([]);
@@ -80,13 +80,14 @@ export function BillingWorkflow({ active, initialCustomer = "", initialJobDescri
   const extractSubmitting = useRef(false);
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState(initialJobDescription ? "Diagnosis context carried over. Review it and add the actual parts and labour before confirming." : "");
   const [confirmedBill, setConfirmedBill] = useState<BillConfirmResponse | null>(null);
   const [receiptMeta, setReceiptMeta] = useState<ReceiptMeta | null>(null);
   const [demoMode, setDemoMode] = useState(false);
   const [billingGuideStep, setBillingGuideStep] = useState(-1);
   const [recentBills, setRecentBills] = useState<RecentBill[]>([]);
   const roleplayPrefillApplied = useRef(false);
+  const diagnosisPrefillApplied = useRef("");
   useEffect(() => {
     if (!active || !startRoleplay || roleplayPrefillApplied.current) return;
     roleplayPrefillApplied.current = true;
@@ -95,6 +96,13 @@ export function BillingWorkflow({ active, initialCustomer = "", initialJobDescri
     setNotice(initialCustomer + "'s job context carried over from the selected scenario. Load the clearly labelled sample extraction to review illustrative items and labour.");
     setBillingGuideStep(0);
   }, [active, initialCustomer, initialJobDescription, startRoleplay]);
+
+  useEffect(() => {
+    if (!active || startRoleplay || !initialJobDescription || diagnosisPrefillApplied.current === initialJobDescription) return;
+    diagnosisPrefillApplied.current = initialJobDescription;
+    setJobDescription(initialJobDescription);
+    setNotice("Diagnosis context carried over. Review it and add the actual parts and labour before confirming.");
+  }, [active, initialJobDescription, startRoleplay]);
 
   const clearConfirmedBill = () => {
     setConfirmedBill(null);
