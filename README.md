@@ -127,8 +127,7 @@ Ustaad-AI/
 │   └── tests/                # Backend tests
 ├── docs/                     # Setup, API, troubleshooting and product docs
 ├── source-pack/              # Reference material and source datasets
-├── docker-compose.yml
-└── CONTRIBUTING.md
+└── docker-compose.yml
 ```
 
 ## Run locally
@@ -194,7 +193,6 @@ Production configuration is maintained by the project owner. The browser-facing 
 - [Backend architecture and setup](./backend/README.md)
 - [Judge Demo Runbook](./docs/JUDGE_DEMO_RUNBOOK.md)
 - [Frontend audit](./docs/FRONTEND_AUDIT.md)
-- [Contributing Guide](./CONTRIBUTING.md)
 
 ## Scope and limitations
 
