@@ -126,7 +126,7 @@ Ustaad-AI/
 │   ├── data/                 # Knowledge and safety datasets
 │   └── tests/                # Backend tests
 ├── docs/                     # Setup, API, troubleshooting and product docs
-├── source-pack/              # Reference material and source datasets
+│   └── source-pack/          # Original brief, pitch deck and test fixtures
 └── docker-compose.yml
 ```
 
@@ -192,16 +192,15 @@ Production configuration is maintained by the project owner. The browser-facing 
 - [Troubleshooting](./docs/TROUBLESHOOTING.md)
 - [Backend architecture and setup](./backend/README.md)
 - [Judge Demo Runbook](./docs/JUDGE_DEMO_RUNBOOK.md)
+- [Source pack](./docs/source-pack/)
 - [Frontend audit](./docs/FRONTEND_AUDIT.md)
 
-## Scope and limitations
+## Product boundaries
 
-- Diagnosis grounding is limited to entries that pass backend verification rules. Unsupported equipment or codes must remain ungrounded.
-- The current verified knowledge base has limited manufacturer and fault-code coverage; it is not a universal repair database.
-- Hindi/Hinglish speech quality can vary by model and input; generated audio should be reviewed before relying on it.
-- The workshop narratives contain fictional customers and scenario data for demonstration.
-- The product is a prototype and does not replace qualified technical judgement, manufacturer documentation or applicable safety procedures.
-- No authentication, database-backed bill history, persistent media storage or WhatsApp delivery integration is included in this MVP.
+- Diagnosis is grounded only in the verified, manufacturer-scoped knowledge base; unsupported equipment and codes remain ungrounded.
+- Speech recognition and generated summaries vary with language, model and recording quality, so technicians review the result before acting.
+- Workshop stories use fictional demo fixtures. The MVP has no accounts, persistent media or bill history, payments, or messaging integrations.
+- Ustaad supports technician judgement; it does not replace manufacturer documentation or applicable safety procedures.
 
 ---
 
