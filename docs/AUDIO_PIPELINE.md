@@ -74,7 +74,7 @@ Run npm test from frontend. It currently runs:
 4. test:billing: missing-price handling, demo-only total calculation, decimal quantity rounding, PDF eligibility and numeric overflow.
 5. test:api: mocked health, diagnosis, extraction, confirmation and TTS requests; multipart/JSON payloads; structured errors; network failures; timeouts; caller cancellation; and malformed success JSON.
 
-These tests do not establish speech-to-text accuracy or real browser codec/device behaviour. source-pack/test_clips_diagnose.csv and source-pack/test_clips_billing.csv provide expected spoken phrases and interpretation fields, but they are text scripts rather than recorded audio. Real accuracy requires browser/device tests with recordings from technicians and the backend's chosen transcription/decoding implementation.
+These tests do not establish speech-to-text accuracy or real browser codec/device behaviour. docs/source-pack/test_clips_diagnose.csv and docs/source-pack/test_clips_billing.csv provide expected spoken phrases and interpretation fields, but they are text scripts rather than recorded audio. Real accuracy requires browser/device tests with recordings from technicians and the backend's chosen transcription/decoding implementation.
 
 ## API boundary
 
